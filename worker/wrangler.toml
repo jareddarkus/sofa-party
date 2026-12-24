@@ -1,0 +1,17 @@
+name = "sofa-party"
+main = "src/index.js"
+compatibility_date = "2026-10-01"
+workers_dev = true
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "sofa-party"
+database_id = "f9839b9f-35f0-4eaf-86f2-2832717b32ba"

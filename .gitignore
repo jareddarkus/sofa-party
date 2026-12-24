@@ -1,0 +1,11 @@
+vendor-art/
+web/
+renders/
+kit.blend*
+.claude/
+node_modules/
+.wrangler/
+PLAN.md
+*.bat
+tools/*
+!tools/slim.mjs

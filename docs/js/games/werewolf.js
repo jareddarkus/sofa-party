@@ -1,5 +1,6 @@
 // Noche de lobos: hidden roles. At night the wolves choose, the seer looks and the witch may heal or poison.
-import { cyl, box, mesh, THREE } from '../stage.js';
+import { cyl, mesh, THREE } from '../stage.js';
+import { prop } from '../props.js';
 import { esc, nameTag } from './common.js';
 
 const ROLES = {
@@ -19,12 +20,20 @@ export default {
     let votes = {}, waiting = [], after, timer, night = 0, victim = null, poisoned = null, potions = { heal: true, poison: true }, done = false;
 
     ctx.stage.floor('#6fae64', 60);
-    ctx.stage.add(cyl(.9, 1, .25, '#8a8f98', 0, .1, 0));
-    const fire = ctx.stage.add(mesh(new THREE.ConeGeometry(.5, 1.3, 10), '#ff9d3c', 0, .9, 0, { emissive: '#ff7a1a' }));
+    // a campfire: stones in a ring, crossed logs and three tongues of flame
+    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; ctx.stage.add(prop(`nature/rock_single_${'ABCDE'[i % 5]}`, { at: [Math.cos(a) * .95, 0, Math.sin(a) * .95], w: .5, ry: a })); }
+    for (let i = 0; i < 3; i++) { const log = cyl(.11, .13, 1.3, '#7a4f30', 0, .2, 0, 10); log.rotation.set(0, i * 2.1, 1.35, 'YXZ'); ctx.stage.add(log); }
+    const fire = ctx.stage.add(new THREE.Group());
+    for (const [r, h, color, x] of [[.42, 1.3, '#ff7a2a', 0], [.28, .95, '#ffb02e', .18], [.2, .7, '#ffe27a', -.14]]) {
+      const flame = mesh(new THREE.LatheGeometry([[0, 0], [r, h * .2], [r * .8, h * .45], [0, h]].map(p => new THREE.Vector2(...p)), 10), color, x, .2, x * .6, { emissive: color, transparent: true, opacity: .85 });
+      flame.castShadow = false;
+      fire.add(flame);
+    }
     for (let i = 0; i < 10; i++) {
       const a = i / 10 * Math.PI * 2, x = Math.cos(a) * 11, z = Math.sin(a) * 9 - 1;
       if (z > 4) continue;
-      ctx.stage.add(box(2, 1.6, 2, '#f3e6c4', x, .8, z), mesh(new THREE.ConeGeometry(1.8, 1.3, 4), '#c9564b', x, 2.25, z));
+      const kind = ['home_A', 'home_B', 'tavern', 'church'][i % 4], colour = i % 2 ? 'red' : 'blue';
+      ctx.stage.add(prop(`town/building_${kind}_${colour}`, { at: [x, 0, z], w: 2.3, ry: Math.atan2(-x, -z) }));
     }
     folk.forEach((f, i) => {
       const a = i / n * Math.PI * 2 + Math.PI / 2 + Math.PI / n;

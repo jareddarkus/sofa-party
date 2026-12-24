@@ -11,7 +11,6 @@ export default {
     for (const z of [-L, -L / 2, L / 2, L]) ctx.stage.add(box(W * 2, .02, .12, '#fff', 0, .02, z));
     ctx.stage.add(box(.12, .02, L, '#fff', 0, .02, 0), box(W * 2 + .8, .06, .08, '#fff', 0, 1, 0), box(W * 2 + .8, .8, .03, '#dfe8ee', 0, .55, 0, { transparent: true, opacity: .45 }));
     for (const x of [-W - .4, W + .4]) ctx.stage.add(cyl(.09, .09, 1.1, '#555', x, .55, 0));
-    for (let i = -3; i <= 3; i++) ctx.stage.add(box(2.6, 1.4, .6, i % 2 ? '#ef6f6c' : '#f7d154', i * 2.7, .7, -L - 4));
     ctx.stage.camera([0, 17, 23], [0, 0, 2.2], true);
     return rally(ctx, {
       halfW: W, halfL: L, netH: 1.1, ballR: .2, ballColor: '#d8f24a', flight: 1.35, contact: 1.2, surface: .02, stand: L + .4, scale: 1, racket: .36, sound: 'hit',

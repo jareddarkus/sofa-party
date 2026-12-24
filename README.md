@@ -7,4 +7,4 @@ Juegos para el sofá: la tele (un ordenador en pantalla completa) muestra la par
 - `docs/` web (GitHub Pages) · `worker/` salas y cuentas (Cloudflare) · `tests/` pruebas (`node --test tests/`)
 - `npx wrangler deploy` dentro de `worker/` publica el servidor.
 
-Personajes: Ultimate Animated Character Pack de Quaternius (CC0). Motor 3D: three.js (MIT). QR: qrcode-generator (MIT).
+Personajes: Ultimate Animated Character Pack de Quaternius (CC0). Escenarios: packs de KayKit (CC0). Música: Kevin MacLeod, incompetech.com (CC BY 4.0). Sonidos de público: Mixkit (licencia Mixkit). Motor 3D: three.js (MIT). QR: qrcode-generator (MIT).

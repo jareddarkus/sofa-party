@@ -1,4 +1,5 @@
 import { box, cyl, ball, mesh, THREE } from '../stage.js';
+import { prop } from '../props.js';
 import { esc, clamp, scoreboard, nameTag } from './common.js';
 
 const ARROWS = 5, RADIUS = 2, DIST = 22, H = 2.6;
@@ -16,7 +17,7 @@ export default {
     });
     target.position.set(0, H, -DIST);
     ctx.stage.add(target, box(RADIUS * 2.3, RADIUS * 2.3, .3, '#d9b375', 0, H, -DIST - .2), box(.3, H + 1.6, .3, '#8a6440', -1.8, (H + 1.6) / 2 - 1, -DIST - .5), box(.3, H + 1.6, .3, '#8a6440', 1.8, (H + 1.6) / 2 - 1, -DIST - .5));
-    for (let i = 0; i < 16; i++) for (const x of [-1, 1]) ctx.stage.add(mesh(new THREE.ConeGeometry(.9, 2.6, 8), i % 2 ? '#4f9a5f' : '#66ad62', x * (7 + i % 3), 1.3, 5 - i * 2.2));
+    for (let i = 0; i < 12; i++) for (const x of [-1, 1]) ctx.stage.add(prop(`nature/tree_single_${i % 2 ? 'A' : 'B'}`, { at: [x * (7.4 + i % 3 * .7), 0, 2 - i * 2.4], h: 2.4 + i % 3 * .4 }), prop(`nature/rock_single_${'ABCDE'[i % 5]}`, { at: [x * (6 + i % 2), 0, .8 - i * 2.4], w: .7 }));
     const flag = ctx.stage.add(box(1.4, .6, .04, '#ef6f6c', 0, H + RADIUS + 1.2, -DIST));
     ctx.stage.add(cyl(.05, .05, 1.6, '#555', 0, H + RADIUS + .8, -DIST));
     const sight = new THREE.Group();

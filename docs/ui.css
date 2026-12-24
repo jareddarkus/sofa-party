@@ -10,7 +10,7 @@ button.warn{background:var(--coral);border-color:#d1524f;color:#fff}
 button[aria-pressed=true]{background:var(--green);border-color:#3c9a71;color:#fff}
 input{font:inherit;color:var(--ink);background:#fff;border:3px solid var(--line);border-radius:16px;padding:.6em .8em;width:100%;-webkit-user-select:text;user-select:text}
 canvas{display:block;touch-action:none}
-.card{background:var(--paper);border:4px solid var(--line);border-radius:26px;box-shadow:0 10px 30px rgba(74,52,40,.18)}
+.card{background:var(--paper);border:4px solid var(--line);border-radius:26px;box-shadow:0 14px 40px rgba(60,40,100,.28),inset 0 2px 0 #fff}
 .hidden{display:none!important}
 .swatch{width:30px;height:30px;padding:0;border-radius:50%}
 @keyframes pop{from{transform:scale(.6);opacity:0}to{transform:scale(1);opacity:1}}
@@ -38,7 +38,7 @@ canvas{display:block;touch-action:none}
 /* a button that fills up while it is locked */
 button.locked:disabled{opacity:1;background:linear-gradient(90deg,var(--green) 50%,#b9d9cb 50%) 100% 0/200% 100%;border-color:#9cc9b6;color:#fff;animation:unlock var(--lock) linear forwards}
 @keyframes unlock{to{background-position:0 0}}
-.howto~button{font-size:2em;padding:1.1em}
+.howto~button{font-size:2em;padding:1.1em;margin-top:1em}
 .waiting{font-weight:800}
 /* pointer controls, always at the bottom of the phone's menus */
 .pointerbar{flex-wrap:wrap;position:sticky;bottom:-14px;margin-top:auto;display:flex;gap:8px;align-items:stretch;padding:10px 0;background:var(--paper);border-top:4px solid var(--line);flex:none}

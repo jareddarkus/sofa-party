@@ -6,8 +6,9 @@ import { createCursors } from './cursors.js';
 import { createMatch } from './engine.js';
 import { hostRoom } from './net.js';
 import { PLAYER_COLORS } from './config.js';
-import { GAMES, loadGame } from './games/index.js';
+import { GAMES, loadGame, GROUPS } from './games/index.js';
 import * as audio from './audio.js';
+import { createScenery } from './scenery.js';
 import qrcode from '../vendor/qrcode.mjs';
 
 const $ = s => document.querySelector(s);
@@ -21,8 +22,14 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, 1, .1, 300);
-scene.add(new THREE.HemisphereLight(0xffffff, 0xb9a48f, 2));
-const sun = new THREE.DirectionalLight(0xfff0dd, 1.9);
+renderer.toneMapping = THREE.NeutralToneMapping;
+// amber light from the sun and sky, violet bounce from below: shadows come out purple
+const hemi = new THREE.HemisphereLight(0xfff0d6, 0x8267c9, 1.75);
+const violet = new THREE.AmbientLight(0x7c62d6, .55);
+const rim = new THREE.DirectionalLight(0xbda8ff, .9);
+rim.position.set(-9, 7, -10);
+const sun = new THREE.DirectionalLight(0xffcf8a, 2.5);
+scene.add(hemi, violet, rim);
 sun.position.set(6, 14, 8);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
@@ -32,6 +39,35 @@ sun.shadow.normalBias = .03;
 scene.add(sun);
 const stage = new Stage(look => createAvatar(look));
 scene.add(stage.root);
+scene.fog = new THREE.Fog(0xffe3bd, 45, 150);
+
+let scenery = null;
+// the stadium round whatever set is on stage now
+function dress(name) {
+  if (scenery) {
+    scene.remove(scenery.root);
+    scenery.root.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });    // free the old stadium
+  }
+  scenery = createScenery(name, stage);
+  scene.add(scenery.root);
+  const night = scenery.night;
+  hemi.intensity = night ? .85 : 1.75;
+  sun.intensity = night ? .9 : 2.5;
+  sun.color.set(night ? 0xaebcff : 0xffcf8a);
+  scene.fog.color.set(scenery.colors.low);
+  renderer.toneMappingExposure = night ? 1.1 : 1;
+}
+// what the audience does about each thing that happens
+const REACT = {
+  win: ['big', ['cheer-big', 'applause']], goal: ['big', ['cheer-big']], pins: ['cheer', ['cheer']], bell: ['clap', ['applause-light']],
+  good: ['clap', ['applause-light']], bad: ['sad', ['aww']], fall: ['ooh', ['ooh']], howl: ['ooh', ['ooh']],
+};
+function react(name) {
+  const what = REACT[name];
+  if (!what) return;
+  scenery?.react(what[0]);
+  what[1].forEach(s => audio.crowd(s, s === 'applause-light' ? .6 : 1));
+}
 const eye = new THREE.Vector3(0, 8, 14), look = new THREE.Vector3(0, 1, 0);
 
 let flight = 0, clock = 0, shake = 0, nextEmote = 3;
@@ -129,16 +165,8 @@ let lobbyActors = new Map();
 function lobbyScene() {
   stage.clear();
   lobbyActors = new Map();
-  stage.floor('#9fd07a', 70);
-  for (let i = 0; i < 26; i++) {
-    const a = i * 2.39996, r = 11 + (i % 5) * 2.2, x = Math.cos(a) * r, z = -Math.abs(Math.sin(a) * r) - 2;
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.22, .3, 1.4, 8), new THREE.MeshStandardMaterial({ color: '#9a7048' }));
-    trunk.position.set(x, .7, z);
-    const top = new THREE.Mesh(new THREE.SphereGeometry(1 + (i % 3) * .25, 14, 10), new THREE.MeshStandardMaterial({ color: ['#6fb65c', '#86c466', '#5aa66b'][i % 3] }));
-    top.position.set(x, 2.1, z);
-    trunk.castShadow = top.castShadow = true;
-    stage.add(trunk, top);
-  }
+  stage.floor('#9fd07a', 30);
+  dress('lobby');
   stage.camera([0, 4.2, 13.5], [-2.2, 1.2, 0], true);
   flyIn();
 }
@@ -176,7 +204,7 @@ function show(name) {
   $('#back').classList.toggle('hidden', name === 'lobby');
   if (name !== 'playing') { intro = false; $('#how').classList.add('hidden'); }
   if (name !== 'playing') { $('#hud').innerHTML = ''; $('#banner').classList.add('hidden'); $('#sketch').classList.add('hidden'); }
-  if (name === 'lobby' || name === 'menu') audio.music('lobby');
+  if (name === 'lobby' || name === 'menu') { audio.ambience(false); if (!silenced()) audio.music('lobby'); }
   refresh();
 }
 
@@ -218,6 +246,7 @@ const env = {
   },
   sound: name => {
     audio.sfx(name);
+    react(name);
     shake = Math.max(shake, SHAKE[name] ?? 0);
     if (name === 'win' || name === 'goal') confetti();
   },
@@ -240,6 +269,7 @@ const env = {
 
 // Before a game: the instructions stay up until every person holding a phone has pressed "¡Vamos!".
 const ready = new Set();
+const silenced = () => $('#mute').textContent === '🔇';
 const players_in = () => humans().filter(p => p.connected && match?.views.has(p.id));
 const waitView = id => {
   const info = GAMES.find(g => g.id === gameId);
@@ -290,11 +320,14 @@ async function startGame(id) {
   for (const p of active) if (!seats.includes(p) && !p.bot) room.send(p.id, { view: { k: 'msg', title: info.name, text: 'Esta vez miras desde el sofá.' } });
   stage.clear();
   $('#banner').classList.add('hidden');
-  audio.music(info.mood ?? 'game');
+  if (!silenced()) audio.music(info.mood ?? 'game');
   gameId = id;
   ready.clear();
   intro = !params.has('fast') || params.has('how');
   match = createMatch(game, seats, env);
+  dress(id);
+  audio.ambience(true);
+  setTimeout(() => react('bell'), 600);
   flyIn();
   if (intro) showHow(info);
   else $('#how').classList.add('hidden');
@@ -307,13 +340,16 @@ function finish({ winners, scores, title }) {
   const names = players.filter(p => winners.includes(p.id)).map(p => p.name);
   const headline = title || (names.length ? `¡Gana ${names.join(' y ')}!` : '¡Empate!');
   audio.sfx(winners.length ? 'win' : 'bell');
+  react(winners.length ? 'win' : 'fall');
   match = null;
   screen = 'results';
   results.view = { k: 'results', title: headline };
   setTimeout(() => {
     if (screen !== 'results') return;
     stage.clear();
-    stage.floor('#f3d9a4', 40);
+    stage.floor('#f3d9a4', 30);
+    dress('results');
+    if (winners.length) scenery.react('big');
     ranking.slice(0, 8).forEach((p, i) => {
       const won = winners.includes(p.id);
       const x = (i - (Math.min(ranking.length, 8) - 1) / 2) * 1.9;
@@ -365,7 +401,9 @@ const cursors = createCursors($('#cursors'), (id, target) => {
 });
 
 // ---------- DOM ----------
-$('#games').innerHTML = GAMES.map((g, i) => `<button style="--i:${i}" data-act="play" data-arg="${g.id}"><i>${g.icon}</i><b>${g.name}</b><small>${g.blurb}</small></button>`).join('');
+const gameButton = (g, i) => `<button style="--i:${i}" data-act="play" data-arg="${g.id}"><i>${g.icon}</i><b>${g.name}</b><small>${g.blurb}</small></button>`;
+let tile = 0;
+$('#games').innerHTML = GROUPS.map(([name, ids]) => `<section><h3>${name}</h3><div>${ids.map(id => gameButton(GAMES.find(g => g.id === id), tile++)).join('')}</div></section>`).join('');
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
@@ -373,7 +411,7 @@ document.addEventListener('click', e => {
   audio.sfx('tap');
   const act = b.dataset.act;
   if (act === 'full') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
-  else if (act === 'mute') { b.textContent = b.textContent === '🔊' ? '🔇' : '🔊'; audio.music(b.textContent === '🔇' ? 'off' : 'lobby'); }
+  else if (act === 'mute') { b.textContent = b.textContent === '🔊' ? '🔇' : '🔊'; audio.music(silenced() ? 'off' : screen === 'playing' ? GAMES.find(g => g.id === gameId).mood ?? 'game' : 'lobby'); }
   else action(act, b.dataset.arg);
   b.blur();
 });
@@ -407,6 +445,7 @@ function step(dt) {
   if (!intro) match?.tick(dt);
   cursors.update(dt, screen !== 'playing');
   stage.update(dt);
+  scenery?.update(dt);
   if (document.body.dataset.sky !== stage.sky) document.body.style.background = stage.sky === '#b2def4' ? '' : (document.body.dataset.sky = stage.sky);
   if (stage.sky === '#b2def4') document.body.dataset.sky = stage.sky;
   clock += dt;

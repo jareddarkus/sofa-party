@@ -17,4 +17,11 @@ export const GAMES = [
   { id: 'football', name: 'Balón gigante', icon: '⚽', min: 2, max: 8, blurb: 'Fútbol con una pelota enorme', how: 'Mueve con la palanca y usa Placaje para pegar fuerte. El primero en 5 goles gana.' },
   { id: 'creatures', name: 'Bichos', icon: '🐲', min: 2, max: 4, blurb: 'Combates de criaturas por turnos', how: 'Elige tu bicho. Cada tipo es fuerte contra otros. ¡Sé el último en pie!' },
 ];
+// the menu shows the games in these groups
+export const GROUPS = [
+  ['🎉 Fiesta y palabras', ['impostor', 'werewolf', 'drawing', 'whoismost', 'trivia']],
+  ['🏅 Deportes', ['bowling', 'tennis', 'pingpong', 'archery', 'football']],
+  ['♟️ Tablero y cartas', ['tictactoe', 'connect4', 'chess', 'conquest', 'poker']],
+  ['🤝 Aventuras', ['cooking', 'creatures']],
+];
 export const loadGame = async id => (await import(`./${id}.js`)).default;

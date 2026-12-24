@@ -1,5 +1,6 @@
 // Player characters: Quaternius "Ultimate Animated Character Pack" (CC0). Every person is split into a head
 // (hair, hat, face) and a body (outfit) on one shared skeleton, so any head goes with any outfit.
+import { smooth } from './smooth.js';
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 import { clone } from '../vendor/addons/utils/SkeletonUtils.js';
@@ -138,6 +139,7 @@ export function createAvatar(look) {
       o.bind(new THREE.Skeleton(bones, o.skeleton.boneInverses), bindMatrix);
     }
     for (const [part, list] of [['head', headMeshes], ['body', bodyMeshes]]) for (const o of list) {
+      o.geometry = smooth(o.geometry);
       o.frustumCulled = false;
       o.castShadow = true;
       const color = paintOf(o.material.name.replace(/\.\d+$/, ''), part);

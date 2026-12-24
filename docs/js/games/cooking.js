@@ -1,6 +1,7 @@
 // Cocina loca: co-op kitchen. Fetch, chop, cook, plate and serve before the customers leave.
 import { box, cyl, ball, label, THREE } from '../stage.js';
 import { esc, clamp, nameTag } from './common.js';
+import { prop } from '../props.js';
 
 const TIME = 150, W = 6, D = 4;
 const FOOD = { lechuga: { icon: '🥬', color: '#7cc95a', chop: true }, tomate: { icon: '🍅', color: '#e2483d', chop: true }, carne: { icon: '🥩', color: '#c96a6a', cook: true }, pan: { icon: '🍞', color: '#e0a85a' } };
@@ -21,10 +22,11 @@ export default {
       const s = { kind, x, z, item: null, progress: 0, ...extra };
       const color = { crate: '#b58152', board: '#e9d3a8', stove: '#4a4a55', plates: '#cfd8dd', serve: '#4fb286', trash: '#6b6b6b', counter: '#f3e6c4' }[kind];
       ctx.stage.add(box(1.25, .8, 1.05, color, x, .4, z), box(1.33, .1, 1.13, '#8a6440', x, .84, z));
-      if (kind === 'crate') { for (const [dx, dz] of [[-.25, -.1], [.2, .15], [.15, -.25]]) ctx.stage.add(ball(.2, FOOD[s.food].color, x + dx, 1.05, z + dz)); }
-      if (kind === 'board') ctx.stage.add(box(.8, .08, .6, '#fff5e0', x, .93, z), box(.45, .04, .1, '#b8c0c8', x + .2, .99, z + .2));
-      if (kind === 'stove') ctx.stage.add(cyl(.42, .36, .14, '#222', x, .96, z));
-      if (kind === 'plates') for (let i = 0; i < 3; i++) ctx.stage.add(cyl(.42, .34, .07, '#fff', x, .94 + i * .08, z));
+      if (kind === 'crate') ctx.stage.add(prop(`food/crate_${{ lechuga: 'lettuce', tomate: 'tomatoes', carne: 'steak', pan: 'buns' }[s.food]}`, { at: [x, .89, z], w: 1.05 }));
+      if (kind === 'board') ctx.stage.add(prop('food/cuttingboard', { at: [x, .89, z], w: .95 }), prop('food/knife', { at: [x + .5, .89, z + .12], h: .45 }));
+      if (kind === 'stove') ctx.stage.add(cyl(.42, .36, .08, '#222', x, .92, z), prop('food/pan_A', { at: [x, .95, z], w: 1.05 }));
+      if (kind === 'plates') for (let i = 0; i < 3; i++) ctx.stage.add(prop('food/plate', { at: [x, .89 + i * .09, z], w: .9 }));
+      if (kind === 'serve') ctx.stage.add(prop('food/food_dinner', { at: [x, .89, z - .15], w: .55 }));
       if (kind === 'trash') ctx.stage.add(cyl(.34, .28, .3, '#444', x, 1, z));
       const icon = { crate: FOOD[s.food]?.icon, board: '🔪', stove: '🔥', plates: '🍽️', serve: '🛎️', trash: '🗑️' }[kind];
       if (icon) { const l = label(icon, { size: .55, width: 1 }); l.position.set(x, .45, z + .57); ctx.stage.add(l); }
@@ -62,13 +64,15 @@ export default {
     function itemMesh(item) {
       const g = new THREE.Group();
       if (!item) return g;
+      const food = (name, y, w) => g.add(prop(`food/food_ingredient_${name}`, { at: [0, y, 0], w }));
+      const PLATED = { lechuga: 'lettuce_slice', tomate: 'tomato_slices', carne: 'burger_cooked', pan: 'bun_bottom' };
       if (item.plate) {
-        g.add(cyl(.45, .34, .08, '#ffffff', 0, 0, 0));
-        item.plate.forEach((f, i) => g.add(cyl(.3, .3, .11, f === 'carne' ? '#7a4a30' : FOOD[f].color, 0, .1 + i * .12, 0)));
-      } else if (item.state === 'burnt') g.add(ball(.24, '#222', 0, .1, 0));
-      else if (item.state === 'chopped') for (const [x, z] of [[-.14, 0], [.14, .05], [0, -.15], [.02, .16]]) g.add(box(.16, .14, .16, FOOD[item.type].color, x, .08, z));
-      else if (item.state === 'cooked') g.add(cyl(.3, .3, .16, '#7a4a30', 0, .08, 0));
-      else g.add(ball(.25, FOOD[item.type].color, 0, .15, 0));
+        g.add(prop('food/plate', { w: 1 }));
+        [...item.plate].sort((a, b) => (b === 'pan') - (a === 'pan')).forEach((f, i) => food(PLATED[f], .08 + i * .13, .6));
+      } else if (item.state === 'burnt') food('burger_trash', 0, .65);
+      else if (item.state === 'chopped') food(item.type === 'lechuga' ? 'lettuce_chopped' : 'tomato_slices', 0, .7);
+      else if (item.state === 'cooked') food('burger_cooked', 0, .65);
+      else food({ lechuga: 'lettuce', tomate: 'tomato', carne: 'steak', pan: 'bun' }[item.type], 0, .65);
       return g;
     }
     function redraw(holder, item) { holder.clear(); holder.add(itemMesh(item)); }

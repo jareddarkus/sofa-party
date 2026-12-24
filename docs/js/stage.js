@@ -98,6 +98,7 @@ export class Stage {
     const m = mesh(new THREE.CircleGeometry(size / 2, 48), color, 0, y, 0);
     m.rotation.x = -Math.PI / 2;
     m.castShadow = false;
+    this.ground = Math.min(this.ground ?? y, y);
     return this.add(m);
   }
   update(dt) { for (const a of this.actors) a.update(dt); }
@@ -106,6 +107,7 @@ export class Stage {
   clear() {
     this.root.clear();
     this.actors = [];
+    this.ground = null;
     this.sky = '#b2def4';
   }
 }

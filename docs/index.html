@@ -12,22 +12,30 @@
   #ui{position:fixed;inset:0;pointer-events:none}
   #ui button,#ui .card{pointer-events:auto}
   #top{position:absolute;bottom:1em;right:1em;display:flex;gap:.6em}
-  #lobby{position:absolute;left:2vw;top:50%;transform:translateY(-50%);width:25em;padding:1.4em;text-align:center}
-  h1{font-size:2.6em;line-height:1;letter-spacing:-.02em}
+  #lobby{position:absolute;left:2.5vw;top:50%;transform:translateY(-50%);width:25em;max-height:96vh;overflow:auto;padding:1.1em 1.5em;text-align:center}
+  /* the way in, who is here, and what to do next: three separate blocks */
+  #players{background:#f3ead4;border-radius:20px;padding:.8em}
+  #lobby>button{margin:.25em .15em}
+  h1{font-size:2.2em;line-height:1;letter-spacing:-.02em}
   h1 span{color:var(--coral)}
-  #qr{width:13em;margin:.8em auto;background:#fff;border-radius:18px;padding:.7em}
+  #qr{width:10em;margin:.6em auto;background:#fff;border-radius:18px;padding:.7em}
   #qr svg{display:block;width:100%;height:auto}
-  #code{font-size:3em;font-weight:900;letter-spacing:.15em}
-  #players{display:flex;flex-wrap:wrap;gap:.5em;justify-content:center;margin:.8em 0;min-height:2em}
+  #code{font-size:2.3em;font-weight:900;letter-spacing:.15em}
+  #players{display:flex;flex-wrap:wrap;gap:.6em;justify-content:center;margin:1em 0 .8em;min-height:2em}
   .chip{display:inline-flex;align-items:center;gap:.4em;background:#fff;border:3px solid;border-radius:999px;padding:.25em .9em;font-weight:800}
   .chip.off{opacity:.45}
   #menu{position:absolute;inset:1.5em 3vw 5em;padding:1.2em;overflow-y:auto}
   #menu h2{font-size:1.6em;margin:.2em 0 .4em}
-  #games{display:grid;grid-template-columns:repeat(auto-fill,minmax(9.5em,1fr));gap:.6em}
+  #games{display:flex;flex-direction:column;gap:1.6em}
+  /* each group sits in its own tray, so what belongs together is obvious */
+  #games section{background:#f3ead4;border-radius:28px;padding:.9em 1.1em 1.3em}
+  #games h3{font-size:1.25em;margin:0 0 .7em .3em}
+  #games section>div{display:grid;grid-template-columns:repeat(5,1fr);gap:1em}
   #games button{border-radius:22px;padding:.5em;font-size:.92em;display:flex;flex-direction:column;align-items:center;gap:.2em;text-align:center}
   #games button b{font-size:1.15em}
   #games button i{font-style:normal;font-size:2.8em;line-height:1.1}
   #games button small{font-weight:600;opacity:.75;line-height:1.25}
+  .credits{margin-top:1.4em;text-align:center;font-size:.75em;opacity:.6}
   #hud{position:absolute;inset:0;overflow:hidden}
   #banner{position:absolute;left:50%;top:19%;transform:translateX(-50%);padding:.5em 1.4em;font-size:2.2em;font-weight:900;text-align:center;max-width:90vw}
   #how{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(62em,94vw);max-height:96vh;overflow:auto;padding:1.2em 1.6em;text-align:center;z-index:3}
@@ -43,7 +51,7 @@
   #who{display:flex;gap:.5em;justify-content:center;flex-wrap:wrap}
   #who .chip{opacity:.65}#who .chip.ok{opacity:1;animation:pop .3s cubic-bezier(.2,1.6,.4,1)}
   #results{position:absolute;left:50%;bottom:4vh;transform:translateX(-50%);padding:1em 2em;text-align:center;min-width:26em}
-  #results ol{list-style:none;margin:.6em 0;display:flex;gap:.6em;justify-content:center;flex-wrap:wrap}
+  #results ol{list-style:none;margin:1em 0 1.2em;display:flex;gap:1em;justify-content:center;flex-wrap:wrap}
   #sketch{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);width:min(64vw,92vh);aspect-ratio:4/3;background:#fff;border-radius:24px;border:6px solid var(--line)}
   #splash{position:fixed;inset:0;display:grid;place-items:center;background:rgba(178,222,244,.85);z-index:5;pointer-events:auto}
   /* motion */
@@ -69,13 +77,15 @@
   /* shared HUD pieces the games use */
   .bar{position:absolute;top:1em;left:50%;transform:translateX(-50%);display:flex;gap:.8em;align-items:center;white-space:nowrap}
   .pill{background:var(--paper);border:3px solid var(--line);border-radius:999px;padding:.35em 1.1em;font-weight:900;font-size:1.25em}
-  .scores{position:absolute;left:1em;top:1em;display:flex;flex-direction:column;gap:.4em}
+  .scores{position:absolute;left:1.2em;top:1.2em;display:flex;flex-direction:column;gap:.65em}
   .panel{position:absolute;left:50%;transform:translateX(-50%);background:var(--paper);border:4px solid var(--line);border-radius:24px;padding:.8em 1.4em;text-align:center;max-width:92vw}
   .panel{display:flex;flex-direction:column;align-items:stretch;gap:.2em}.panel.low{bottom:2vh}.panel.high{top:5em}
   .cards{display:flex;gap:.5em;justify-content:center}
   .playing{width:2.9em;height:4em;background:#fff;border:2px solid #cbbd9f;border-radius:.5em;display:grid;place-items:center;font-weight:900;font-size:1.5em;color:#222;box-shadow:0 3px 6px rgba(0,0,0,.2)}
   .playing.red{color:#d63a3a}.playing.back{background:repeating-linear-gradient(45deg,#4f8fe0 0 6px,#3f78c4 6px 12px)}
   .big{font-size:1.9em;font-weight:900}
+  .panel{gap:.5em;padding:1em 1.8em}.bar{gap:1.4em;top:1.2em}
+  .pill{box-shadow:0 6px 16px rgba(60,40,100,.22)}
   .answers{display:grid;grid-template-columns:1fr 1fr;gap:.5em;margin-top:.6em}
   .answers div{border-radius:16px;padding:.5em 1em;font-weight:800;color:#fff;font-size:1.3em}
 </style>
@@ -96,7 +106,7 @@
     <button data-act="bot">🤖 Añadir bot</button>
     <button data-act="unbot">➖</button>
   </div>
-  <div id="menu" class="card hidden"><h2>¿A qué jugamos?</h2><div id="games"></div></div>
+  <div id="menu" class="card hidden"><h2>¿A qué jugamos?</h2><div id="games"></div><p class="credits">Música: Kevin MacLeod (incompetech.com), CC BY 4.0 · Modelos: KayKit y Quaternius · Público: Mixkit</p></div>
   <div id="banner" class="card hidden"></div>
   <div id="results" class="card hidden"></div>
   <div id="how" class="card hidden"></div>

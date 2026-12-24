@@ -1,5 +1,5 @@
 // What can be changed from the ⚙ panel on the TV, remembered on this computer.
-const DEFAULTS = { music: 7, sfx: 8, chess3d: false, creatures: false };
+const DEFAULTS = { music: 7, sfx: 8, chess3d: false, creatures: false, spanish: false, night: false };
 const stored = () => { try { return JSON.parse(globalThis.localStorage?.getItem('sofa-settings')) ?? {}; } catch { return {}; } };
 export const settings = { ...DEFAULTS, ...stored() };
 export function change(key, value) {

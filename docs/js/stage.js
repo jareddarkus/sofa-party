@@ -20,6 +20,8 @@ export const ball = (r, color, x, y, z, opts) => mesh(new THREE.SphereGeometry(r
 export const lathe = (points, color, opts) => mesh(new THREE.LatheGeometry(points.map(p => new THREE.Vector2(...p)), 20), color, 0, 0, 0, opts);
 
 // flat text on a transparent plane (empty object when there is no canvas, as in tests)
+import { tr } from './i18n.js';
+
 export function label(text, { size = 1, color = '#4a3428', bg = null, width = 4 } = {}) {
   if (!globalThis.document) return new THREE.Object3D();
   const canvas = document.createElement('canvas');
@@ -32,6 +34,7 @@ export function label(text, { size = 1, color = '#4a3428', bg = null, width = 4 
     g.clearRect(0, 0, canvas.width, canvas.height);
     if (b) { g.fillStyle = b; g.beginPath(); g.roundRect(4, 4, canvas.width - 8, 120, 48); g.fill(); }
     g.fillStyle = c; g.textAlign = 'center'; g.textBaseline = 'middle';
+    t = tr(String(t));
     let px = 80;
     do g.font = `900 ${px}px system-ui, "Segoe UI Emoji", sans-serif`; while (g.measureText(t).width > canvas.width - 30 && (px -= 4) > 16);
     g.fillText(t, canvas.width / 2, 68);

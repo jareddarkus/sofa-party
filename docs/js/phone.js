@@ -4,6 +4,9 @@ import { api } from './api.js';
 import { wardrobe } from './wardrobe.js';
 import { randomLook } from './avatar.js';
 import { renderView } from './controls.js';
+import { tr, setSpanish, watch } from './i18n.js';
+setSpanish(localStorage.spanish === '1');
+watch();
 
 const main = document.getElementById('main');
 const params = new URLSearchParams(location.search);
@@ -22,18 +25,18 @@ const screen = (html, centered = true) => {
 };
 const $ = s => main.querySelector(s);
 function header() {
-  document.getElementById('who').textContent = me.name && joined ? me.name : 'WeParty';
+  document.getElementById('who').textContent = me.name && joined ? me.name : 'WeParty!';
   document.body.style.setProperty('--me', color || '#eadfc8');
   const playing = lastView && !['home', 'results'].includes(lastView.k);
   document.getElementById('tools').innerHTML = !joined || editing ? '' : (leader && playing ? '<button id="quit">✖ Salir del juego</button> ' : '') + '<button id="edit">👕</button>';
 }
 document.getElementById('tools').onclick = e => {
   if (e.target.id === 'edit') edit();
-  else if (e.target.id === 'quit' && confirm('¿Salir de este juego?')) conn.send({ act: 'back' });
+  else if (e.target.id === 'quit' && confirm(tr('¿Salir de este juego?'))) conn.send({ act: 'back' });
 };
 
 function askCode() {
-  screen(`<h1 class="logo">We<span>Party</span></h1><h2>Escribe el código de la tele</h2>
+  screen(`<h1 class="logo">We<span>Party!</span></h1><h2>Escribe el código de la tele</h2>
     <input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" style="text-align:center;font-size:40px;letter-spacing:.3em">
     <button class="primary" id="go">Entrar</button>`);
   $('#go').onclick = () => {
@@ -116,6 +119,7 @@ function connect() {
     onStatus: up => { if (!up && !editing) screen('<h2>Reconectando…</h2>'); },
     onData: d => {
       if (d.hi) hello();
+      if (d.me && 'spanish' in d.me && d.me.spanish !== (localStorage.spanish === '1')) { localStorage.spanish = d.me.spanish ? '1' : ''; return location.reload(); }
       if (d.me) { color = d.me.color; leader = d.me.leader; header(); if (!lastView) screen(`<h1>¡Dentro, ${esc(me.name)}!</h1><p>Mira la tele.</p>`); }
       if (d.full) screen('<h2>La sala está llena</h2>');
       if (d.view) show(d.view);

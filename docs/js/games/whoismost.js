@@ -1,12 +1,12 @@
 // ¿Quién de nosotros?: alternate between voting on each other and guessing a friend's choice.
 import { esc, scoreboard, nameTag } from './common.js';
-import { WHO, DILEMMAS } from '../../data/questions-friends.js';
+import { WHO, DILEMMAS, WHO_EN, DILEMMAS_EN } from '../../data/questions-friends.js';
 
 const ROUNDS = 8;
 export default {
   create(ctx) {
     const players = ctx.players, score = Object.fromEntries(players.map(p => [p.id, 0]));
-    const who = ctx.shuffle(WHO), dilemmas = ctx.shuffle(DILEMMAS), stars = ctx.shuffle(players);
+    const who = ctx.shuffle(ctx.options.spanish ? WHO : WHO_EN), dilemmas = ctx.shuffle(ctx.options.spanish ? DILEMMAS : DILEMMAS_EN), stars = ctx.shuffle(players);
     let round = 0, answers, waiting = [], timer, resolve;
     ctx.stage.floor('#e7c9f0', 40);
     const actors = players.map((p, i) => {

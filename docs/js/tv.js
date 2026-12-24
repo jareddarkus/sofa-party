@@ -10,7 +10,10 @@ import { GAMES, loadGame, GROUPS } from './games/index.js';
 import * as audio from './audio.js';
 import { settings, change } from './settings.js';
 audio.levels(settings.music, settings.sfx);
+import { tr, setSpanish, translate, watch } from './i18n.js';
+setSpanish(settings.spanish);
 import { createScenery } from './scenery.js';
+import { depthOfField } from './dof.js';
 import { dressFloors } from './textures.js';
 import qrcode from '../vendor/qrcode.mjs';
 
@@ -40,29 +43,41 @@ Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, n
 sun.shadow.bias = -.0005;
 sun.shadow.normalBias = .03;
 scene.add(sun);
+// night time: four coloured stage lights cross over the middle
+const spots = [[-13, '#ffd7a0'], [-5, '#9fc4ff'], [5, '#ffa8d8'], [13, '#ffd7a0']].map(([x, colour]) => {
+  const light = new THREE.SpotLight(colour, 0, 0, .4, .65, 0);
+  light.position.set(x, 13, x * x > 100 ? 7 : -7);
+  light.target.position.set(x * .38, 0, x * x > 100 ? 2 : -1);
+  scene.add(light, light.target);
+  return light;
+});
+const dof = depthOfField(renderer);
 const stage = new Stage(look => createAvatar(look));
 scene.add(stage.root);
 scene.fog = new THREE.Fog(0xffe3bd, 45, 150);
 
-let scenery = null;
+let scenery = null, dressed = 'lobby';
 // the stadium round whatever set is on stage now
 function dress(name) {
   if (scenery) {
     scene.remove(scenery.root);
     scenery.root.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });    // free the old stadium
   }
-  scenery = createScenery(name, stage);
+  dressed = name;
+  scenery = createScenery(name, stage, settings.night);
   scene.add(scenery.root);
   dressFloors(scenery.root, stage.root);
   const night = scenery.night;
-  hemi.intensity = night ? .85 : 1.75;
-  sun.intensity = night ? .9 : 2.5;
+  hemi.intensity = night ? .45 : 1.75;
+  violet.intensity = night ? .35 : .55;
+  sun.intensity = night ? .35 : 2.5;
+  for (const light of spots) light.intensity = night && name !== 'planes' ? 2.1 : 0;
   sun.color.set(night ? 0xaebcff : 0xffcf8a);
   scene.fog.color.set(scenery.colors.low);
   [scene.fog.near, scene.fog.far] = scenery.fog ?? [45, 150];
   camera.far = scenery.fog ? 700 : 300;
   camera.updateProjectionMatrix();
-  renderer.toneMappingExposure = night ? 1.1 : 1;
+  renderer.toneMappingExposure = night ? 1.15 : 1;
 }
 // what the audience does about each thing that happens
 const REACT = {
@@ -144,7 +159,7 @@ function onPhone(id, msg) {
       audio.sfx('join');
     }
     Object.assign(player, { name: String(h.name || 'Jugador').slice(0, 14), look: h.look ?? player.look ?? randomLook(), connected: true });
-    room.send(id, { me: { color: player.color, name: player.name, leader: id === leader() } });
+    room.send(id, { me: { color: player.color, name: player.name, leader: id === leader(), spanish: settings.spanish } });
     if (match) {
       if (match.views.has(id)) match.resend(id);
       else room.send(id, { view: { k: 'msg', title: '¡Ya casi!', text: 'Entras en la siguiente partida.' } });
@@ -198,8 +213,10 @@ function lobbyCrowd() {
 
 function refresh() {
   drawSeries();
-  $('#players').innerHTML = players.map(p => `<span class="chip ${p.connected ? '' : 'off'}" style="border-color:${p.color}">${p.id === leader() ? '👑 ' : p.bot ? '' : '🙂 '}${esc(p.name)}</span>`).join('')
-    || '<i>Esperando jugadores…</i>';
+  $('#players').innerHTML = Array.from({ length: 8 }, (_, i) => {
+    const p = players[i];
+    return p ? `<span class="seat ${p.connected ? '' : 'off'}" style="--c:${p.color}"><em>${i + 1}</em>${p.id === leader() ? '👑 ' : ''}${esc(p.name)}</span>` : `<span class="seat empty"><em>${i + 1}</em></span>`;
+  }).join('');
   if (screen === 'lobby' && !demo) lobbyCrowd();
   if (screen !== 'playing') players.forEach(sendHome);
 }
@@ -263,6 +280,7 @@ const env = {
     const words = () => [...hud.querySelectorAll('.panel .big')].map(e => e.textContent.replace(/\d+/g, '')).join('|');
     const before = words();
     hud.innerHTML = html;
+    translate(hud);
     if (words() !== before) hud.querySelectorAll('.panel .big').forEach(e => e.classList.add('slide'));
   },
   banner: (text, seconds) => {
@@ -308,13 +326,16 @@ const standings = () => players.filter(p => p.id in series.totals).sort((a, b) =
 const chips = () => standings().map(p => `<span class="chip" style="border-color:${p.color}">${esc(p.name)} · ${series.totals[p.id]}</span>`).join('');
 function drawSeries() {
   const n = Math.min(series.played + 1, GAMES_PER_MATCH);
-  $('#series').innerHTML = `<b>Partida: juego ${series.played >= GAMES_PER_MATCH ? 1 : n} de ${GAMES_PER_MATCH}</b>${series.played < GAMES_PER_MATCH ? chips() : ''}`;
+  const done = series.played % GAMES_PER_MATCH;
+  $('#series').innerHTML = `<b>Partida: juego ${series.played >= GAMES_PER_MATCH ? 1 : n} de ${GAMES_PER_MATCH}</b><span class="steps-dots">${Array.from({ length: GAMES_PER_MATCH }, (_, i) => `<i class="${i < done ? 'full' : ''}"></i>`).join('')}</span>`;
 }
 // everyone scores by how many finished ahead of them in this game
 function award(ranking, winners, scores, order) {
   const value = p => winners.includes(p.id) ? Infinity : order ? -order.indexOf(p.id) : scores[p.id] ?? -Infinity;
-  for (const p of ranking) series.totals[p.id] = (series.totals[p.id] ?? 0) + PLACE[Math.min(7, ranking.filter(o => value(o) > value(p)).length)];
+  const gained = {};
+  for (const p of ranking) series.totals[p.id] = (series.totals[p.id] ?? 0) + (gained[p.id] = PLACE[Math.min(7, ranking.filter(o => value(o) > value(p)).length)]);
   series.played++;
+  return gained;
 }
 const silenced = () => $('#mute').textContent === '🔇';
 const players_in = () => humans().filter(p => p.connected && match?.views.has(p.id));
@@ -379,7 +400,7 @@ async function startGame(id) {
   flyIn();
   if (intro) showHow(info);
   else $('#how').classList.add('hidden');
-  for (const p of humans()) room.send(p.id, { me: { color: p.color, name: p.name, leader: p.id === leader() } });
+  for (const p of humans()) room.send(p.id, { me: { color: p.color, name: p.name, leader: p.id === leader(), spanish: settings.spanish } });
 }
 
 function finish({ winners, scores, title, ranking: order }) {
@@ -388,7 +409,7 @@ function finish({ winners, scores, title, ranking: order }) {
   const names = players.filter(p => winners.includes(p.id)).map(p => p.name);
   const headline = title || (names.length ? `¡Gana ${names.join(' y ')}!` : '¡Empate!');
   if (order) ranking.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-  award(ranking, winners, scores, order);
+  const gained = award(ranking, winners, scores, order);
   const last = series.played >= GAMES_PER_MATCH;
   const table = standings(), best = table.filter(p => series.totals[p.id] === series.totals[table[0]?.id]);
   const summary = last ? `🏆 ¡${best.map(p => p.name).join(' y ')} gana la partida!` : `Partida: ${series.played} de ${GAMES_PER_MATCH} juegos`;
@@ -411,12 +432,13 @@ function finish({ winners, scores, title, ranking: order }) {
       stage.add(block);
       stage.actor(p).place(x, won ? .9 : .3, 0).play(won ? 'Cheer' : winners.length ? 'Sit_Floor_Idle' : 'Idle');
     });
-    stage.camera([0, 4, Math.max(10, ranking.length * 2.2)], [0, -.9, 0], true);
+    const far = Math.max(11.5, ranking.length * 2.8), aside = far * .14;
+    stage.camera([aside, 3.6, far], [aside, .9, 0], true);
     flyIn();
     if (winners.length) confetti(160);
-    $('#results').innerHTML = `<div class="big">${esc(headline)}</div><ol>${ranking.map(p => `<li class="chip" style="border-color:${p.color}">${esc(p.name)}${p.id in scores ? ` · ${scores[p.id]}` : ''}</li>`).join('')}</ol>
-      <div class="general"><div class="big">${esc(summary)}</div><ol>${chips()}</ol></div>
-      ${last ? '<button class="primary" data-act="newmatch">🔄 Partida nueva</button>' : '<button class="primary" data-act="menu">➡️ Siguiente juego</button> <button data-act="again">🔁 Repetir juego</button>'} <button data-act="lobby">🏠 Sala</button>`;
+    $('#results').innerHTML = `<div class="big">${esc(headline)}</div><p class="sub">${esc(summary)}</p>
+      <table>${table.map((p, i) => `<tr><td>${i + 1}</td><td><span style="background:${p.color}"></span>${esc(p.name)}</td><td class="gain">${p.id in gained ? `+${gained[p.id]}` : ''}</td><td>${series.totals[p.id]}</td></tr>`).join('')}</table>
+      ${last ? '<button class="primary" data-act="newmatch">🔄 Partida nueva</button>' : '<button class="primary" data-act="menu">➡️ Siguiente juego</button><button data-act="again">🔁 Repetir juego</button>'}<button data-act="lobby">🏠 Sala</button>`;
     $('#sketch').classList.add('hidden');
     $('#hud').innerHTML = '';
     $('#banner').classList.add('hidden');
@@ -446,6 +468,7 @@ function action(act, arg, from) {
   else if (act === 'go') { if (intro) endIntro(); }
   else if (act === 'settings') { const panel = $('#settings'); drawSettings(); panel.classList.toggle('hidden'); $('#shade').classList.toggle('hidden', panel.classList.contains('hidden')); }
   else if (act === 'set') setting(arg);
+  else if (act === 'tab') { tab = +arg; drawMenu(); }
   else if (act === 'newmatch') { newSeries(); $('#settings').classList.add('hidden'); $('#shade').classList.add('hidden'); if (screen === 'results') action('menu'); }
   else if (act === 'wave') lobbyActors.get(from)?.play('Cheer', true, 1.5);
 }
@@ -458,12 +481,15 @@ const cursors = createCursors($('#cursors'), (id, target) => {
 });
 
 // ---------- DOM ----------
-const gameButton = (g, i) => `<button style="--i:${i}" data-act="play" data-arg="${g.id}"><i>${g.icon}</i><b>${g.name}</b><small>${g.blurb}</small></button>`;
-let tile = 0;
 const shown = id => id !== 'creatures' || settings.creatures;
+const gameButton = (g, i) => `<button style="--i:${i}" data-act="play" data-arg="${g.id}"><span class="shot" style="background-image:url(assets/how/${g.id}.jpg)"><i>${g.icon}</i></span><b>${g.name}</b><small>${g.blurb}</small></button>`;
+let tab = 0;
+// one category at a time, so nothing is crowded
 function drawMenu() {
-  tile = 0;
-  $('#games').innerHTML = GROUPS.map(([name, ids]) => `<section><h3>${name}</h3><div>${ids.filter(shown).map(id => gameButton(GAMES.find(g => g.id === id), tile++)).join('')}</div></section>`).join('');
+  const groups = GROUPS.map(([name, ids]) => [name, ids.filter(shown)]).filter(g => g[1].length);
+  tab = Math.min(tab, groups.length - 1);
+  $('#tabs').innerHTML = groups.map(([name], i) => `<button data-act="tab" data-arg="${i}" aria-pressed="${i === tab}">${name}</button>`).join('');
+  $('#games').innerHTML = groups[tab][1].map((id, i) => gameButton(GAMES.find(g => g.id === id), i)).join('');
 }
 drawMenu();
 
@@ -472,6 +498,8 @@ const volumeRow = (key, name) => `<div class="row"><b>${name}</b><span><button d
 const choiceRow = (key, name, off, on) => `<div class="row"><b>${name}</b><span><button data-act="set" data-arg="${key}:0" aria-pressed="${!settings[key]}">${off}</button><button data-act="set" data-arg="${key}:1" aria-pressed="${settings[key]}">${on}</button></span></div>`;
 function drawSettings() {
   $('#settings').innerHTML = `<div class="big">⚙️ Ajustes</div>${volumeRow('music', '🎵 Música')}${volumeRow('sfx', '🔔 Efectos')}
+    ${choiceRow('spanish', '🌐 Idioma', 'English', 'Español')}
+    ${choiceRow('night', '🌙 Modo noche', 'Día', 'Noche')}
     ${choiceRow('chess3d', '♟️ Ajedrez', 'Fichas redondas', 'Piezas 3D')}${choiceRow('creatures', '🐲 Bichos', 'Oculto', 'Visible')}
     <button data-act="newmatch">🔄 Empezar partida nueva</button> <button class="primary" data-act="settings">Cerrar</button>`;
 }
@@ -480,6 +508,8 @@ function setting(arg) {
   change(key, typeof settings[key] === 'number' ? Math.max(0, Math.min(10, settings[key] + +v)) : v === '1');
   audio.levels(settings.music, settings.sfx);
   audio.sfx('pop');
+  if (key === 'spanish') return location.reload();           // the whole page starts over in the new language
+  if (key === 'night') dress(dressed);
   drawMenu();
   drawSettings();
 }
@@ -511,6 +541,7 @@ $('#url').textContent = new URL('p.html', location.href).href.replace(/^https?:\
 $('#code').textContent = code;
 
 goLobby();
+watch();
 preload().catch(e => console.warn('models', e)).then(startDemo);
 for (let i = 0; i < +(params.get('bots') ?? 0); i++) addBot();
 
@@ -519,7 +550,18 @@ function frame(now) {
   const dt = Math.min((now - last) / 1000, .05);
   last = now;
   step(dt);
-  renderer.render(scene, camera);
+  dof(scene, camera, lens());
+}
+// how much to blur, and where to focus, for what is on screen now
+const focusAt = new THREE.Vector3();
+function lens() {
+  document.body.classList.toggle('playing-game', screen === 'playing');
+  const focus = camera.position.distanceTo(focusAt.copy(look));
+  if (screen === 'menu' || intro) return { strength: 1, focus: 1, range: 0 };       // cards in front: all of the set goes soft
+  if (screen === 'results') return { strength: 1, focus, range: 2.2 };
+  if (screen === 'lobby') return { strength: demo ? 0 : .8, focus, range: 3 };
+  if (gameId === 'planes') return { strength: .3, focus, range: focus * .8 };
+  return { strength: .55, focus, range: focus * .26 };
 }
 function step(dt) {
   if (!intro) match?.tick(dt);
@@ -553,4 +595,4 @@ renderer.setAnimationLoop(frame);
 
 // handles for testing from the console
 window.sofa = { action, look: () => randomLook(), players: () => players, match: () => match, screen: () => screen, stage,
-  advance(seconds) { for (let t = 0; t < seconds; t += .05) step(.05); renderer.render(scene, camera); } };
+  advance(seconds) { for (let t = 0; t < seconds; t += .05) step(.05); dof(scene, camera, lens()); } };

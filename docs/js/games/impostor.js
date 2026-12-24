@@ -1,13 +1,15 @@
 // El impostor: everyone sees the secret word except one. One clue each, out loud, then vote.
 import { cyl, mesh, THREE } from '../stage.js';
 import { esc, nameTag, scoreboard } from './common.js';
-import { CATEGORIES, WORDS } from './words.js';
+import * as ES from './words.js';
+import * as EN from '../../data/words-en.js';
 
 const ROUNDS = 3;
 const used = new Set();       // no repeated words while the TV page stays open
 
 export default {
   create(ctx) {
+    const { CATEGORIES, WORDS } = ctx.options.spanish ? ES : EN;
     const n = ctx.players.length;
     const score = Object.fromEntries(ctx.players.map(p => [p.id, 0]));
     const impostors = ctx.shuffle(ctx.players);     // a different impostor each round

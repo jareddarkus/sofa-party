@@ -9,7 +9,7 @@ const LIVES = 3, MAX = 12, TIME = 20;
 
 export default {
   create(ctx) {
-    const all = buildQuestions(ctx.rng);
+    const all = buildQuestions(ctx.rng, ctx.options.spanish ? 'es' : 'en');
     const byCat = {};
     for (const q of ctx.shuffle(all)) (byCat[q.cat] ??= []).push(q);
     const cats = Object.keys(byCat);

@@ -1,4 +1,4 @@
-# WeParty
+# WeParty!
 Juegos para el sofá: la tele (un ordenador en pantalla completa) muestra la partida y cada móvil es el mando.
 
 **Jugar:** abre https://jareddarkus.github.io/sofa-party/ en la tele y escanea el código con los móviles.

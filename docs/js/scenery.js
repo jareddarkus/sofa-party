@@ -152,13 +152,14 @@ function stand(width, rows, accent) {
 }
 
 // flying games bring their own world: only the sky, which travels with the camera
-function openSky() {
-  const root = new THREE.Group(), dome = sky(SKY.day);
+function openSky(dark) {
+  const colors = dark ? SKY.night : SKY.day, root = new THREE.Group(), dome = sky(colors);
   root.add(dome);
-  return { root, night: false, colors: SKY.day, fog: [130, 330], react() {}, update(dt, camera) { dome.position.copy(camera.position); } };
+  if (dark) dome.add(stars(80));
+  return { root, night: dark, colors, fog: [130, 330], react() {}, update(dt, camera) { dome.position.copy(camera.position); } };
 }
 
-// the title exactly as on the first screen: white board, black "We", orange "Party", with depth
+// the title exactly as on the first screen: white board, black "We", blue "Party!", with depth
 function logo(width) {
   if (!globalThis.document) return new THREE.Object3D();
   const canvas = document.createElement('canvas');
@@ -168,8 +169,8 @@ function logo(width) {
   g.beginPath(); g.roundRect(6, 6, 1012, 308, 60); g.fill();
   g.font = '900 220px Nunito, "Segoe UI", system-ui, sans-serif';
   g.textBaseline = 'middle';
-  const we = g.measureText('We').width, start = (1024 - we - g.measureText('Party').width) / 2;
-  for (const [text, x, face, depth] of [['We', start, '#111111', '#cfcad8'], ['Party', start + we, '#ff8a1f', '#c65f06']]) {
+  const we = g.measureText('We').width, start = (1024 - we - g.measureText('Party!').width) / 2;
+  for (const [text, x, face, depth] of [['We', start, '#111111', '#cfcad8'], ['Party!', start + we, '#2f6fe4', '#1c479c']]) {
     g.fillStyle = depth; g.fillText(text, x, 168);
     g.fillStyle = face; g.fillText(text, x, 156);
   }
@@ -179,13 +180,26 @@ function logo(width) {
   return new THREE.Mesh(new THREE.PlaneGeometry(width, width * 320 / 1024), new THREE.MeshBasicMaterial({ map, transparent: true, toneMapped: false, fog: false }));
 }
 
-export function createScenery(game, stage) {
-  if (game === 'planes') return openSky();
+function stars(radius) {
+  const at = [];
+  for (let i = 0; i < 700; i++) {
+    const a = i * 2.39996, y = .08 + ((i * 97) % 700) / 760, r = Math.sqrt(1 - y * y) * radius;
+    at.push(Math.cos(a) * r, y * radius, Math.sin(a) * r);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3));
+  return new THREE.Points(g, new THREE.PointsMaterial({ color: '#ffffff', size: 1.8, sizeAttenuation: false, transparent: true, opacity: .85, fog: false }));
+}
+
+export function createScenery(game, stage, dark = false) {
+  if (game === 'planes') return openSky(dark);
   const sea = game === 'sumo';
   const { x, back } = ARENA[game] ?? ARENA.lobby;
-  const ground = stage.ground ?? 0, theme = THEME[game] ?? 'day', colors = SKY[theme], night = theme === 'night';
+  const ground = stage.ground ?? 0, theme = dark ? 'night' : THEME[game] ?? 'day', colors = SKY[theme], night = theme === 'night';
+  const spooky = THEME[game] === 'night';
   const root = new THREE.Group(), lamps = [], flashes = [], sparks = [], motes = [];
   root.add(sky(colors));
+  if (night) root.add(stars(120));
   const land = new THREE.Mesh(new THREE.CircleGeometry(110, 64), std(game === 'conquest' ? '#4ea3d8' : colors.ground));
   land.rotation.x = -Math.PI / 2;
   land.position.y = ground - .12;
@@ -228,7 +242,7 @@ export function createScenery(game, stage) {
     const halo = glow('#ffdf9a', night ? 6 : 4, night ? .9 : .55);
     halo.position.z = .5;
     head.add(halo);
-    const beam = new THREE.Mesh(new THREE.ConeGeometry(2.6, 9, 24, 1, true), new THREE.MeshBasicMaterial({ color: '#ffd98a', transparent: true, opacity: night ? .09 : .045, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    const beam = new THREE.Mesh(new THREE.ConeGeometry(2.6, 9, 24, 1, true), new THREE.MeshBasicMaterial({ color: '#ffd98a', transparent: true, opacity: night ? .16 : .045, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
     beam.geometry.translate(0, -4.5, 0);
     beam.rotation.set(-.75, 0, -Math.sign(px) * .3);
     head.add(beam);
@@ -259,7 +273,7 @@ export function createScenery(game, stage) {
       root.add(prop(`nature/rock_single_${any(['A', 'B', 'C', 'D', 'E'])}`, { at, ry: rnd(0, 6), w: rnd(.5, 1.2) }));
       root.add(prop('city/bush', { at: [at[0] + sx * rnd(.3, 1), ground, at[2] + rnd(-.8, .8)], w: rnd(.7, 1.3) }));
     }
-    if (night) {
+    if (spooky) {
       for (let i = 0; i < 4; i++) root.add(prop(any(['night/pumpkin_orange_jackolantern', 'night/pumpkin_orange', 'night/gravestone']), { at: [sx * (x - rnd(.4, 1.4)), ground, rnd(-3, 7)], ry: -sx * .6, w: rnd(.6, 1) }));
       root.add(prop('night/post_lantern', { at: [sx * (x - 1), ground, 4], h: 2.6, ry: sx > 0 ? Math.PI : 0 }));
     } else {
@@ -268,7 +282,7 @@ export function createScenery(game, stage) {
     }
   }
   // countryside and sky beyond the stadium
-  const trees = night ? ['night/tree_pine_orange_large', 'night/tree_pine_yellow_medium', 'night/tree_dead_large'] : ['nature/tree_single_A', 'nature/tree_single_B', 'nature/trees_A_large', 'nature/trees_B_medium'];
+  const trees = spooky ? ['night/tree_pine_orange_large', 'night/tree_pine_yellow_medium', 'night/tree_dead_large'] : ['nature/tree_single_A', 'nature/tree_single_B', 'nature/trees_A_large', 'nature/trees_B_medium'];
   for (let i = 0; i < 90; i++) {
     const px = rnd(-48, 48), pz = rnd(-48, 12);
     if (sea || (Math.abs(px) < x + 8 && pz > back - 8)) continue;
@@ -280,7 +294,7 @@ export function createScenery(game, stage) {
     root.add(prop(any(['nature/hills_A_trees', 'nature/hills_B_trees', 'nature/mountain_A_grass_trees', 'nature/mountain_B_grass_trees', 'nature/mountain_C_grass']), { at: [Math.cos(a) * r, ground - 1, Math.sin(a) * r], ry: rnd(0, 6), w: rnd(22, 32), shadow: false }));
   }
   const clouds = [];
-  for (let i = 0; i < (night ? 3 : 10); i++) {
+  for (let i = 0; i < (spooky ? 3 : 10); i++) {
     const c = prop(any(['nature/cloud_big', 'nature/cloud_small']), { at: [rnd(-50, 50), rnd(9, 24), rnd(-60, -35)], w: rnd(5, 11), shadow: false });
     clouds.push(c);
     root.add(c);

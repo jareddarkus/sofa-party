@@ -1,7 +1,8 @@
 import { esc, scoreboard, nameTag } from './common.js';
-import { WORDS } from '../../data/words.js';
+import { WORDS as PALABRAS } from '../../data/words.js';
+import { DRAW } from '../../data/words-en.js';
 
-export const normal = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^(un|una|el|la|los|las) /, '').replace(/[^a-z0-9]/g, '');
+export const normal = s => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^(un|una|el|la|los|las|a|an|the) /, '').replace(/[^a-z0-9]/g, '');
 export function distance(a, b) {
   const row = Array.from({ length: b.length + 1 }, (_, i) => i);
   for (let i = 1; i <= a.length; i++) {
@@ -22,7 +23,7 @@ export default {
     const players = ctx.players, score = Object.fromEntries(players.map(p => [p.id, 0]));
     const turns = players.length <= 4 ? 2 : 1;
     const order = Array.from({ length: turns }, () => players).flat();
-    const words = ctx.shuffle([...new Set(WORDS)]);
+    const words = ctx.shuffle([...new Set(ctx.options.spanish ? PALABRAS : DRAW)]);
     let index = -1, artist, word, guessed, left, phase, feed, options;
     ctx.stage.floor('#f3d9a4', 40);
     const actors = players.map((p, i) => {

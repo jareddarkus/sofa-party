@@ -250,7 +250,6 @@ La caída del Imperio romano de Occidente|476
 La conquista musulmana de la península ibérica|711
 La coronación de Carlomagno como emperador|800
 La batalla de Hastings|1066
-La batalla de las Navas de Tolosa|1212
 La caída de Constantinopla|1453
 La reforma de Lutero|1517
 La primera vuelta al mundo terminó en|1522
@@ -261,8 +260,6 @@ La Revolución Gloriosa en Inglaterra|1688
 La independencia de Estados Unidos|1776
 La toma de la Bastilla|1789
 La batalla de Trafalgar|1805
-El levantamiento del 2 de mayo en Madrid|1808
-La Constitución de Cádiz|1812
 La batalla de Waterloo|1815
 La publicación de «El origen de las especies»|1859
 La apertura del canal de Suez|1869
@@ -274,25 +271,35 @@ La Revolución rusa|1917
 El final de la Primera Guerra Mundial|1918
 El descubrimiento de la penicilina|1928
 El crac de la bolsa de Nueva York|1929
-La proclamación de la Segunda República española|1931
-El comienzo de la Guerra Civil española|1936
 El comienzo de la Segunda Guerra Mundial|1939
 El final de la Segunda Guerra Mundial|1945
 La Declaración de los Derechos Humanos|1948
 El lanzamiento del Sputnik|1957
 El primer ser humano en el espacio|1961
 La llegada del hombre a la Luna|1969
-La Constitución española actual|1978
+El comienzo de la Revolución mexicana|1910
+La apertura del canal de Panamá|1914
+La fundación de las Naciones Unidas|1945
+El primer Mundial de fútbol|1930
+La fundación de Tenochtitlan|1325
+La independencia de México quedó consumada|1821
+La batalla de Ayacucho|1824
+La inauguración de la Torre Eiffel|1889
+Los primeros Juegos Olímpicos modernos|1896
+El estreno de la primera película de los hermanos Lumière|1895
+La independencia de la India|1947
+La Revolución cubana triunfó|1959
+La clonación de la oveja Dolly|1996
+El lanzamiento de YouTube|2005
+La construcción del muro de Berlín|1961
+La abolición de la esclavitud en Brasil|1888
+El primer trasplante de corazón|1967
 El accidente de Chernóbil|1986
 La caída del muro de Berlín|1989
 La disolución de la Unión Soviética|1991
 Los Juegos Olímpicos de Barcelona|1992
 La llegada del euro en monedas y billetes|2002
-El primer iPhone|2007
-El Mundial de fútbol que ganó España|2010`;
-
-// province|community
-export const PROVINCES = `A Coruña|Galicia,Lugo|Galicia,Ourense|Galicia,Pontevedra|Galicia,León|Castilla y León,Zamora|Castilla y León,Salamanca|Castilla y León,Valladolid|Castilla y León,Palencia|Castilla y León,Burgos|Castilla y León,Soria|Castilla y León,Segovia|Castilla y León,Ávila|Castilla y León,Toledo|Castilla-La Mancha,Cuenca|Castilla-La Mancha,Guadalajara|Castilla-La Mancha,Albacete|Castilla-La Mancha,Ciudad Real|Castilla-La Mancha,Cáceres|Extremadura,Badajoz|Extremadura,Huelva|Andalucía,Sevilla|Andalucía,Cádiz|Andalucía,Córdoba|Andalucía,Málaga|Andalucía,Granada|Andalucía,Jaén|Andalucía,Almería|Andalucía,Huesca|Aragón,Zaragoza|Aragón,Teruel|Aragón,Barcelona|Cataluña,Girona|Cataluña,Lleida|Cataluña,Tarragona|Cataluña,Alicante|Comunidad Valenciana,Castellón|Comunidad Valenciana,Álava|País Vasco,Bizkaia|País Vasco,Gipuzkoa|País Vasco`;
+El primer iPhone|2007`;
 
 // question|right|wrong|wrong|wrong
 export const GENERAL = `¿Cuántos lados tiene un hexágono?|6|5|7|8
@@ -314,7 +321,7 @@ export const GENERAL = `¿Cuántos lados tiene un hexágono?|6|5|7|8
 ¿Cuál es el océano más grande?|El Pacífico|El Atlántico|El Índico|El Ártico
 ¿Cuál es el río más caudaloso del mundo?|El Amazonas|El Nilo|El Misisipi|El Danubio
 ¿Cuál es la montaña más alta sobre el nivel del mar?|El Everest|El K2|El Kilimanjaro|El Mont Blanc
-¿Cuál es el pico más alto de España?|El Teide|El Mulhacén|El Aneto|El Naranjo de Bulnes
+¿Cuál es la montaña más alta de América?|El Aconcagua|El Chimborazo|El Popocatépetl|El Huascarán
 ¿Cuál es el desierto cálido más grande?|El Sáhara|El Gobi|El de Atacama|El Kalahari
 ¿Cuál es el país más grande del mundo?|Rusia|Canadá|China|Estados Unidos
 ¿Cuál es el país más pequeño del mundo?|El Vaticano|Mónaco|San Marino|Malta
@@ -341,8 +348,8 @@ export const GENERAL = `¿Cuántos lados tiene un hexágono?|6|5|7|8
 ¿Quién descubrió la penicilina?|Alexander Fleming|Louis Pasteur|Marie Curie|Robert Koch
 ¿Quién inventó la imprenta de tipos móviles en Europa?|Gutenberg|Edison|Franklin|Da Vinci
 ¿Quién fue la primera persona en ganar dos premios Nobel?|Marie Curie|Albert Einstein|Linus Pauling|Rosalind Franklin
-¿Qué español inventó la fregona con cubo moderna?|Manuel Jalón|Isaac Peral|Juan de la Cierva|Narciso Monturiol
-¿Qué español inventó el autogiro?|Juan de la Cierva|Leonardo Torres Quevedo|Isaac Peral|Ángela Ruiz Robles
+¿En qué país está Machu Picchu?|Perú|Bolivia|México|Ecuador
+¿Qué civilización construyó Chichén Itzá?|Los mayas|Los incas|Los egipcios|Los romanos
 ¿Cuántos minutos tiene un día?|1440|1240|2400|3600
 ¿Cuántos colores se suele decir que tiene el arcoíris?|7|5|6|9
 ¿Qué número romano es la L?|50|100|500|5

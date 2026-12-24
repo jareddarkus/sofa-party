@@ -25,24 +25,50 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const renderer = new THREE.WebGLRenderer({ canvas: $('#view'), antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;                    // the kind that can be blurred
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, 1, .1, 300);
 renderer.toneMapping = THREE.NeutralToneMapping;
 // amber light from the sun and sky, violet bounce from below: shadows come out purple
-const hemi = new THREE.HemisphereLight(0xfff0d6, 0x8267c9, 1.75);
-const violet = new THREE.AmbientLight(0x7c62d6, .55);
+const hemi = new THREE.HemisphereLight(0xfff0d6, 0x8267c9, 1.15);
+const violet = new THREE.AmbientLight(0x7c62d6, .28);
 const rim = new THREE.DirectionalLight(0xbda8ff, .9);
 rim.position.set(-9, 7, -10);
-const sun = new THREE.DirectionalLight(0xffcf8a, 2.5);
+const sun = new THREE.DirectionalLight(0xffd39a, 3.1);
 scene.add(hemi, violet, rim);
-sun.position.set(6, 14, 8);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 18, bottom: -18, near: 1, far: 50 });
-sun.shadow.bias = -.0005;
-sun.shadow.normalBias = .03;
-scene.add(sun);
+sun.shadow.mapSize.set(3072, 3072);
+Object.assign(sun.shadow.camera, { near: 1, far: 90 });
+sun.shadow.bias = -.0004;
+sun.shadow.normalBias = .05;
+sun.shadow.radius = 2.2;                                            // soft edges
+scene.add(sun, sun.target);
+// the shadows go wherever the camera looks, so every corner of every set has them
+function aim(x, y, z, reach) {
+  const half = Math.ceil(reach / 4) * 4, texel = half * 2 / sun.shadow.mapSize.x;
+  const snap = v => Math.round(v / texel) * texel;                 // whole texels, so edges do not shimmer
+  sun.target.position.set(snap(x), y, snap(z));
+  sun.position.set(snap(x) + 10, y + 17, snap(z) + 11);
+  const c = sun.shadow.camera;
+  if (c.right === half) return;
+  Object.assign(c, { left: -half, right: half, top: half, bottom: -half });
+  c.updateProjectionMatrix();
+}
+// a soft studio round everything: warm above, violet below, so surfaces are not one flat plastic colour
+{
+  const room = new THREE.Scene(), pmrem = new THREE.PMREMGenerator(renderer);
+  room.add(new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({
+    side: THREE.BackSide,
+    vertexShader: 'varying vec3 dir; void main(){ dir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: `varying vec3 dir; void main(){
+      vec3 c = mix(vec3(.34, .25, .55), vec3(1., .84, .68), smoothstep(-.35, .15, dir.y));
+      c = mix(c, vec3(.55, .72, 1.), smoothstep(.15, .9, dir.y));
+      c += vec3(2.6, 1.9, 1.1) * pow(max(dot(dir, normalize(vec3(.5, .7, .55))), 0.), 24.);
+      gl_FragColor = vec4(c, 1.); }`,
+  })));
+  scene.environment = pmrem.fromScene(room).texture;
+  pmrem.dispose();
+}
 // night time: four coloured stage lights cross over the middle
 const spots = [[-13, '#ffd7a0'], [-5, '#9fc4ff'], [5, '#ffa8d8'], [13, '#ffd7a0']].map(([x, colour]) => {
   const light = new THREE.SpotLight(colour, 0, 0, .4, .65, 0);
@@ -68,12 +94,13 @@ function dress(name) {
   scene.add(scenery.root);
   dressFloors(scenery.root, stage.root);
   const night = scenery.night;
-  hemi.intensity = night ? .45 : 1.75;
-  violet.intensity = night ? .35 : .55;
-  sun.intensity = night ? .35 : 2.5;
+  hemi.intensity = night ? .4 : 1.15;
+  violet.intensity = night ? .3 : .28;
+  sun.intensity = night ? .45 : 3.1;
+  scene.environmentIntensity = night ? .15 : .42;
   for (const light of spots) light.intensity = night && name !== 'planes' && name !== 'karts' ? 2.1 : 0;
   if (night && name === 'karts') { hemi.intensity = 1; sun.intensity = .8; }
-  sun.color.set(night ? 0xaebcff : 0xffcf8a);
+  sun.color.set(night ? 0xaebcff : 0xffd39a);
   scene.fog.color.set(scenery.colors.low);
   [scene.fog.near, scene.fog.far] = scenery.fog ?? [45, 150];
   camera.far = scenery.fog ? 700 : 300;
@@ -559,7 +586,7 @@ function draw3d() {
   if (screen !== 'playing' || !stage.split) return dof(scene, camera, wanted);
   const size = renderer.getSize(new THREE.Vector2());
   renderer.setScissorTest(true);
-  stage.split.forEach((view, i) => {
+  stage.split.forEach(view => {
     const [x, y, w, h] = view.rect;
     const box = [Math.round(x * size.x), Math.round((1 - y - h) * size.y), Math.round(w * size.x) - 2, Math.round(h * size.y) - 2];
     renderer.setViewport(...box);
@@ -576,11 +603,10 @@ function draw3d() {
       o.scale.setScalar(Math.max(.25, Math.min(1.4, windowCamera.position.distanceTo(o.position) / 22)));     // never huge up close
     }
     if (view.hide) view.hide.visible = false;
-    renderer.shadowMap.autoUpdate = i === 0;
-    renderer.render(scene, windowCamera);
+    aim(view.look[0], view.look[1], view.look[2], 28);
+    dof(scene, windowCamera, { strength: 0, focus: 10, range: 10 }, box.slice(2));
     if (view.hide) view.hide.visible = true;
   });
-  renderer.shadowMap.autoUpdate = true;
   renderer.setScissorTest(false);
   renderer.setViewport(0, 0, size.x, size.y);
 }
@@ -622,6 +648,7 @@ function step(dt) {
   camera.position.y += Math.sin(clock * .47) * sway * .4 + (Math.random() - .5) * shake;
   shake = shake < .01 ? 0 : shake * Math.exp(-dt * 6);
   camera.lookAt(look);
+  aim(look.x, look.y, look.z, Math.min(34, Math.max(14, camera.position.distanceTo(look) * .8)));
   stage.billboard(camera);
 }
 renderer.setAnimationLoop(frame);

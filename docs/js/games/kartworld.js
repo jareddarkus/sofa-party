@@ -22,6 +22,7 @@ function strip(track, a, b, lift, colour, { dropA = false, keep = () => true, su
   g.setAttribute('color', new THREE.Float32BufferAttribute(tint, 3));
   g.computeVertexNormals();
   const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .85, side: THREE.DoubleSide }));
+  m.receiveShadow = true;
   if (surface) m.userData.surface = surface;
   return m;
 }
@@ -39,6 +40,7 @@ function scatter(geometry, colour, spots, opts) {
     m.setColorAt(i, tint.set(s.colour ?? colour));
   });
   m.frustumCulled = false;
+  m.castShadow = m.receiveShadow = true;
   return m;
 }
 
@@ -63,6 +65,7 @@ function crop(stage, name, spots, size, key = 'h') {
         many.setMatrixAt(i, m.copy(dummy.matrix).multiply(centre).multiply(o.matrixWorld));
       });
       many.frustumCulled = false;
+      many.castShadow = many.receiveShadow = !name.includes('cloud');
       stage.add(many);
     });
   }).catch(e => console.warn('model', name, e));
@@ -231,6 +234,7 @@ export function world(stage, track, def, rng) {
       rail.setMatrixAt(n, dummy.matrix);
     });
     rail.frustumCulled = false;
+    rail.castShadow = true;
     stage.add(rail);
   }
 

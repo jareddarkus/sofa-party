@@ -61,12 +61,13 @@ function account() {
   // a page that reloads itself in the middle of the party goes straight back in
   if (sessionStorage.in === code && me.name && me.look) return connect();
   screen(`<h1>¡Hola! 👋</h1>
-    <input id="login" maxlength="14" placeholder="Nombre de usuario" autocomplete="nickname" style="text-align:center;font-size:22px">
+    <input id="nick" type="search" enterkeyhint="go" maxlength="14" placeholder="Tu apodo" autocomplete="off" autocorrect="off" spellcheck="false" style="text-align:center;font-size:22px;-webkit-appearance:none;appearance:none">
     <button class="primary" id="in">Entrar</button>`);
-  $('#login').value = me.name === 'Jugador' ? '' : me.name;
+  main.className = '';                 // at the top, so the keyboard never covers the button
+  $('#nick').value = me.name === 'Jugador' ? '' : me.name;
   const join = async () => {
-    const name = $('#login').value.trim();
-    if (!name) return $('#login').focus();
+    const name = $('#nick').value.trim();
+    if (!name) return $('#nick').focus();
     $('#in').disabled = true;
     const mine = name.toLowerCase() === me.name.toLowerCase() ? me.look : null;
     let look = null;
@@ -76,7 +77,7 @@ function account() {
     me.look ? connect() : edit();
   };
   $('#in').onclick = join;
-  $('#login').onkeydown = e => e.key === 'Enter' && join();
+  $('#nick').onkeydown = e => e.key === 'Enter' && join();
 }
 
 function edit() {

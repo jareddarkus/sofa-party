@@ -1,4 +1,8 @@
 // English words: the secret words of "El impostor" by category, and the words to draw.
+import { MORE_A } from './words-en-more.js';
+import { MORE_B } from './words-en-more2.js';
+import { MORE_C } from './words-en-more3.js';
+
 const IMPOSTOR = {
 'Pet or farm animal': 'dog,cat,horse,cow,sheep,goat,pig,hen,rooster,chick,duck,goose,turkey,rabbit,donkey,mule,pony,bull,ox,calf,lamb,piglet,foal,hamster,guinea pig,budgie,canary,parrot,cockatoo,turtle,goldfish,ferret,chinchilla,pigeon,quail,ostrich,llama,alpaca,buffalo,camel,reindeer,poodle,german shepherd,bulldog,chihuahua,greyhound,dalmatian,labrador,beagle,husky,saint bernard,rottweiler,pug,siamese cat,persian cat,kitten,puppy',
 'Wild animal': 'lion,tiger,elephant,giraffe,zebra,rhino,hippo,leopard,cheetah,panther,jaguar,puma,lynx,wolf,fox,bear,polar bear,panda,koala,kangaroo,monkey,gorilla,chimpanzee,orangutan,baboon,lemur,sloth,anteater,armadillo,porcupine,hedgehog,squirrel,raccoon,skunk,badger,otter,beaver,mole,bat,deer,moose,bison,antelope,gazelle,wild boar,hyena,jackal,meerkat,platypus,wombat,tapir,warthog,mongoose,weasel,chipmunk',
@@ -36,9 +40,13 @@ const IMPOSTOR = {
 'Toy and game': 'ball,doll,teddy bear,action figure,building blocks,puzzle,board game,playing cards,dice,yo-yo,spinning top,kite,marbles,skipping rope,hula hoop,frisbee,water gun,toy car,train set,rocking horse,slime,play dough,rubik cube,domino,chess,checkers,bingo,monopoly,jenga,swing,slide,seesaw,trampoline,sandpit,treehouse,paper plane,boomerang,pinwheel',
 'Family and people': 'mother,father,son,daughter,brother,sister,grandfather,grandmother,grandson,granddaughter,uncle,aunt,cousin,nephew,niece,husband,wife,boyfriend,girlfriend,fiance,bride,groom,twins,only child,baby,toddler,child,teenager,adult,old man,neighbour,landlord,tenant,flatmate,boss,colleague,best friend,stranger,guest,godfather,godmother,stepmother,in-laws,ex,pen pal,classmate',
 };
+for (const more of [MORE_A, MORE_B, MORE_C]) for (const [name, list] of Object.entries(more)) IMPOSTOR[name] = `${IMPOSTOR[name] ?? ''},${list}`;
 export const CATEGORIES = Object.fromEntries(Object.entries(IMPOSTOR).map(([name, list]) => [name, [...new Set(list.split(',').map(w => w.trim()).filter(Boolean))]]));
 const seen = new Set();
-export const WORDS = Object.entries(CATEGORIES).flatMap(([category, list]) => list.filter(w => !seen.has(w.toLowerCase()) && seen.add(w.toLowerCase())).map(word => [category, word]));
+const ALL = Object.entries(CATEGORIES).flatMap(([category, list]) => list.filter(w => !seen.has(w.toLowerCase()) && seen.add(w.toLowerCase())).map(word => [category, word]));
+// exactly as many as in Spanish: the few extra are left out evenly across the categories
+const SAME = 4871, extra = ALL.length - SAME;
+export const WORDS = ALL.filter((_, i) => Math.floor((i + 1) * extra / ALL.length) === Math.floor(i * extra / ALL.length));
 
 export const DRAW = `dog cat elephant giraffe lion tiger monkey penguin dolphin whale shark octopus crab jellyfish snail butterfly bee spider ant snake crocodile turtle frog duck chicken pig cow horse sheep rabbit mouse bat owl parrot flamingo kangaroo koala bear fox wolf deer camel hedgehog squirrel seal walrus dinosaur dragon unicorn
 house castle igloo tent lighthouse bridge windmill skyscraper pyramid church school hospital airport station museum circus farm cave island volcano mountain river waterfall beach desert forest jungle moon sun star comet planet cloud rain snow tornado rainbow lightning

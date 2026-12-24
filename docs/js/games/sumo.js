@@ -81,6 +81,7 @@ export default {
       f.cool = .8;
       f.punch = .28;
       f.actor.play('Interact', true, .35);
+      f.actor.feel('angry', .6);
       ctx.sound('swish');
       const fx = Math.sin(f.face), fz = Math.cos(f.face);
       f.vx += fx * 3; f.vz += fz * 3;
@@ -102,6 +103,7 @@ export default {
       f.vy = 2;
       out.push(f);
       f.actor.play('Jump_Idle');
+      f.actor.feel('surprised', 3);
       ctx.sound('fall');
       ctx.buzz(f.id);
     }

@@ -88,12 +88,52 @@ function features(look, at) {
   return group;
 }
 
+// Faces that react: our own simple cartoon eyes and mouths, big enough to read from the sofa.
+// Built once per character, stuck to the head, and swapped in for the normal face for a moment.
+const white = new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false });
+const ink = new THREE.MeshBasicMaterial({ color: '#2a1724' });
+const tongue = new THREE.MeshBasicMaterial({ color: '#f0647c' });
+const water = new THREE.MeshBasicMaterial({ color: '#6fd0ff', toneMapped: false });
+export const FEELINGS = ['surprised', 'happy', 'sad', 'angry', 'dizzy'];
+function expression(kind, eyes, z, mouthY) {
+  const group = new THREE.Group();
+  group.visible = false;
+  const add = (geometry, material, x, y, lift = 0, turn = 0) => { const m = new THREE.Mesh(geometry, material); m.position.set(x, y, z + .03 + lift); m.rotation.z = turn; group.add(m); return m; };
+  const disc = r => new THREE.CircleGeometry(r, 24);
+  const half = r => new THREE.CircleGeometry(r, 24, Math.PI, Math.PI);
+  const arc = (r, w) => new THREE.TorusGeometry(r, w, 6, 20, Math.PI);
+  const bar = (w, h) => new THREE.BoxGeometry(w, h, .01);
+  for (const [side, eye] of [[-1, eyes[0]], [1, eyes[1]]]) {
+    const { x, y } = eye;
+    if (kind === 'surprised') { add(disc(.155), ink, x, y); add(disc(.13), white, x, y, .004); add(disc(.042), ink, x, y, .008); }
+    else if (kind === 'happy') add(arc(.095, .03), ink, x, y - .03);
+    else if (kind === 'dizzy') { add(bar(.2, .045), ink, x, y, 0, .8); add(bar(.2, .045), ink, x, y, .002, -.8); }
+    else {
+      add(disc(.07), ink, x, y - .02); add(disc(.022), white, x + .02, y + .005, .004);
+      add(bar(.2, .045), ink, x, y + .11, .006, side * (kind === 'angry' ? .45 : -.4));       // brows do the talking
+      if (kind === 'sad' && side > 0) add(disc(.045), water, x + .04, y - .15, .008).scale.y = 1.6;
+    }
+  }
+  if (kind === 'surprised') { add(disc(.085), ink, 0, mouthY - .02).scale.y = 1.25; }
+  else if (kind === 'happy') { add(half(.17), ink, 0, mouthY + .06); add(half(.09), tongue, 0, mouthY - .015, .004).scale.y = .6; }
+  else if (kind === 'sad') add(arc(.1, .025), ink, 0, mouthY - .08);
+  else if (kind === 'angry') { add(bar(.22, .09), ink, 0, mouthY - .01); add(bar(.17, .028), white, 0, mouthY + .008, .006); }
+  else for (let i = -2; i <= 2; i++) add(bar(.075, .028), ink, i * .055, mouthY + (i % 2 ? .022 : -.022), i * .001, (i % 2 ? 0 : i < 0 ? .7 : -.7));
+  return group;
+}
+
 // A character: .group to place in the scene, .play(anim), .update(dt)
 export function createAvatar(look) {
   const group = new THREE.Group();
   const inner = new THREE.Group();
   group.add(inner);
   let current = { name: 'Idle', once: false }, version = 0, rig = null, kicking = 0, moved = [];
+  let feeling = null, felt = 0, faces = null;
+  function show() {
+    if (!faces) return;
+    for (const [kind, face] of Object.entries(faces.made)) face.visible = kind === feeling;
+    for (const part of faces.usual) part.visible = !feeling;
+  }
 
   // The pack has no kick, so the right leg is swung by hand on top of whatever is playing.
   // (The feet are not children of the legs in this skeleton: the foot is carried round the hip with them.)
@@ -183,6 +223,23 @@ export function createAvatar(look) {
       model.updateMatrixWorld(true);
       bone.attach(extra);
     }
+    faces = null;
+    if (eyes && bone) {
+      // the middle of each eye, from the two halves of the eye mesh
+      const sides = [new THREE.Box3(), new THREE.Box3()], v = new THREE.Vector3();
+      for (let i = 0; i < eyes.geometry.attributes.position.count; i++) { eyes.getVertexPosition(i, v).applyMatrix4(eyes.matrixWorld); sides[v.x < 0 ? 0 : 1].expandByPoint(v); }
+      if (!sides[0].isEmpty() && !sides[1].isEmpty()) {
+        const at = sides.map(b => b.getCenter(new THREE.Vector3()));
+        const spread = Math.max(.17, (at[1].x - at[0].x) / 2), mid = (at[0].y + at[1].y) / 2, front = Math.max(sides[0].max.z, sides[1].max.z);
+        const spots = [{ x: -spread, y: mid }, { x: spread, y: mid }];
+        const made = {};
+        for (const kind of FEELINGS) { made[kind] = expression(kind, spots, front, mid - .3); model.add(made[kind]); }
+        model.updateMatrixWorld(true);
+        for (const face of Object.values(made)) bone.attach(face);
+        faces = { made, usual: [eyes, ...bone.children.filter(o => o.isGroup && !Object.values(made).includes(o))] };
+      }
+    }
+    show();
 
     inner.clear();
     inner.add(model);
@@ -201,7 +258,13 @@ export function createAvatar(look) {
       current = { name, once };
       start(fade);
     },
+    // pull a face for a while, then go back to normal
+    express(kind, seconds = 1.4) {
+      feeling = kind; felt = seconds;
+      show();
+    },
     update(dt) {
+      if (feeling && (felt -= dt) <= 0) { feeling = null; show(); }
       for (const m of moved) { m.bone.quaternion.copy(m.q); m.bone.position.copy(m.p); }
       moved = [];
       rig?.mixer.update(dt);

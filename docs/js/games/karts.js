@@ -34,7 +34,7 @@ export default {
       shade.castShadow = false;
       ctx.stage.add(shade);
       const at = track.point(index, side), heading = Math.atan2(s.fx, s.fz);
-      return { p, id: p.id, ...model, tag, shade, x: at.x, y: at.y, z: at.z, heading, course: heading, camera: heading, speed: 0, vy: 0, air: false,
+      return { p, id: p.id, ...model, driver, tag, shade, x: at.x, y: at.y, z: at.z, heading, course: heading, camera: heading, speed: 0, vy: 0, air: false,
         index, side, steer: 0, input: [0, 0], drifting: false, drift: 0, charge: 0, boost: 0, spin: 0, shield: 0, star: 0, item: null, rolling: 0, done: 0, lap: 1, roll: 0 };
     });
     const humans = karts.filter(k => !k.p.bot);
@@ -122,6 +122,7 @@ export default {
       if (k.star > 0 || k.spin > 0) return;
       if (k.shield > 0) { k.shield = 0; ctx.sound('pop'); return; }
       k.spin = 1.1;
+      k.driver.feel('surprised', 1.4);
       k.boost = 0;
       ctx.stage.fx.hit(k.x, k.y + 1.2, k.z, '#ffb02e', 1.8);
       ctx.stage.fx.dust(k.x, k.y, k.z, 10, '#ffffff', 1.6);
@@ -208,6 +209,7 @@ export default {
         if (lap > k.lap) { k.lap = lap; ctx.sound(lap === LAPS ? 'bell' : 'good'); }
         if (k.index >= LAPS * SAMPLES) {
           k.done = ++finished;
+          k.driver.feel(k.done === 1 ? 'happy' : 'surprised', 4);
           firstAt ??= time;
           ctx.sound(k.done === 1 ? 'goal' : 'good');
           phone(k);

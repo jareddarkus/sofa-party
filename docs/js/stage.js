@@ -45,6 +45,9 @@ export function label(text, { size = 1, color = '#4a3428', bg = null, width = 4 
   return plane;
 }
 
+// the face that goes with a pose: [feeling, how long]
+const MOODS = { Cheer: ['happy', 2.6], Sit_Floor_Idle: ['sad', 3], Death_A: ['dizzy', 4], Lie_Idle: ['dizzy', 4], Hit: ['surprised', 1] };
+
 // the poses that give way to walking when the character is on the move
 const LEGS = ['Idle', 'Walking_A', 'Running_A'];
 
@@ -92,7 +95,8 @@ export class Actor {
     this.pose = 'Idle';
     return this;
   }
-  play(name, once = false, seconds = 0) { this.pose = name; this.gait = null; this.avatar?.play(name, once); this.busy = seconds; this.fx?.emote(this, name); return this; }
+  play(name, once = false, seconds = 0) { this.pose = name; this.gait = null; this.avatar?.play(name, once); this.busy = seconds; this.fx?.emote(this, name); if (MOODS[name]) this.feel(...MOODS[name]); return this; }
+  feel(kind, seconds) { this.avatar?.express?.(kind, seconds); return this; }
   update(dt) {
     if (this.target) {
       const p = this.group.position, dx = this.target.x - p.x, dz = this.target.z - p.z, d = Math.hypot(dx, dz), step = this.speed * dt;

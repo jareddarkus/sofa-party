@@ -124,6 +124,7 @@ export default {
       ball.visible = false;
       ctx.stage.fx.boom(x, b.y, b.z, COLORS[side], 1.2);
       for (const net of nets) net.blast(x, b.y, b.z);
+      for (const c of players) { if (c.s !== side) c.actor.feel('surprised', 1.2); }
       for (const c of players) shove(c, c.x - x, c.z - b.z, 24 / (1 + Math.hypot(c.x - x, c.z - b.z) * .18));
       b.x = 0; b.z = 0; b.y = -20; b.vx = b.vy = b.vz = 0;                 // out of the net's way until the kick-off
       ctx.wait(2.8, () => (goals[side] >= TARGET || left <= 0 || golden) ? finish() : reset());
@@ -193,7 +194,7 @@ export default {
         if (c.dash > 0) b.vy += 3;
         if (c.h > .3) b.vy += 2;                                    // a header from a jump
         b.vy = Math.min(b.vy, 8);                                   // bodies never launch it into orbit
-        if (-closing > 7) { ctx.sound('hit'); ctx.stage.fx.hit(b.x - nx * BR, b.y - ny * BR, b.z - nz * BR, '#ffffff', .8); }
+        if (-closing > 7) { c.actor.feel('surprised', 1); ctx.sound('hit'); ctx.stage.fx.hit(b.x - nx * BR, b.y - ny * BR, b.z - nz * BR, '#ffffff', .8); }
       }
       // it never sits on anyone's head: off it rolls, to one side
       if (ny > .55) {
@@ -269,7 +270,7 @@ export default {
         const c = players.find(c => c.id === id);
         if (!c) return;
         if (msg.stick) c.input = [clamp(+msg.stick[0] || 0, -1, 1), clamp(+msg.stick[1] || 0, -1, 1)];
-        if (msg.press === 'kick' && c.kickCool <= 0 && pause <= 0 && c.stun <= 0) { c.kick = .22; c.kickCool = .6; c.actor.avatar?.kick?.(); ctx.sound('swish'); boot(c); }
+        if (msg.press === 'kick' && c.kickCool <= 0 && pause <= 0 && c.stun <= 0) { c.kick = .22; c.kickCool = .6; c.actor.feel('angry', .6); c.actor.avatar?.kick?.(); ctx.sound('swish'); boot(c); }
         if (msg.press === 'jump' && c.h <= 0 && pause <= 0 && c.stun <= 0) { c.vh = 10.5; c.h = .01; ctx.stage.fx.dust(c.x, 0, c.z, 5, '#e8f5d8', .8); ctx.sound('swish'); }
         if (msg.press === 'dash' && c.cool <= 0 && c.stun <= 0) { c.dash = .25; c.cool = 1.6; ctx.stage.fx.dust(c.x, 0, c.z, 7, '#e8f5d8'); ctx.sound('swish'); }
       },

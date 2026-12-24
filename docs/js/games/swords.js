@@ -3,7 +3,7 @@
 import { box, cyl, ball, THREE } from '../stage.js';
 import { clamp, esc } from './common.js';
 
-const GAP = 2.9, HALF = 5.2, PUSH = .8, WATER = -2.6, LIMIT = 60;          // five good hits put somebody in
+const GAP = 2.9, HALF = 5.2, PUSH = .8, WATER = -2.6, LIMIT = 60;          // no health: the room left behind you is your life
 const FAST = 4.5, SLOW = 2.5, CUT = .75;          // rad/s to start a cut, to end it, and how far it must travel
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -58,9 +58,7 @@ export default {
     }
 
     const hud = text => {
-      // the dots are the steps left before the water: one less with every hit
-      const steps = f => Math.max(0, Math.ceil((HALF - f.side * spot(f) + .001) / PUSH));
-      const name = f => `<span class="pill" style="border-color:${f.p.color}">${esc(f.p.name)} <b style="color:${f.p.color};letter-spacing:2px">${'●'.repeat(steps(f))}</b></span>`;
+      const name = f => `<span class="pill" style="border-color:${f.p.color}">${esc(f.p.name)}</span>`;
       ctx.hud(`<div class="bar">${name(duel.a)}<span class="pill">${duel.left > 0 ? Math.ceil(duel.left) : 0}</span>${name(duel.b)}</div>${text ? `<div class="panel low big">${esc(text)}</div>` : ''}`);
     };
 
@@ -126,7 +124,6 @@ export default {
         return;
       }
       duel.mid -= f.side * PUSH;                   // forward for f is -z when f stands at +z
-      hud('');
       o.hurt = .6;
       o.actor.feel('surprised', .9);
       o.stun = Math.max(o.stun, .25);

@@ -8,6 +8,7 @@ const STEPS = {
   poker: ['tap', 'Iguala, sube o retírate', 'Tus cartas, solo en tu móvil', '💰', 'Acaba con más fichas'],
   werewolf: ['tap', 'Mira tu papel secreto', 'Hablad y votad', '🐺', 'Cazad al lobo'],
   impostor: ['tap', 'Mira tu palabra en secreto', 'Di una pista en voz alta', '🕵️', 'Votad al impostor'],
+  karts: ['stick', 'Gira con la palanca', 'Derrapa y salta', '🏁', 'Llega primero'],
   planes: ['stick', 'Pilota con la palanca', 'Pasa por los aros', '🏁', 'Llega con más puntos'],
   sumo: ['stick', 'Muévete y da puñetazos', 'Tira a los demás', '🌊', 'No te caigas'],
   drawing: ['draw', 'Dibuja con el dedo', 'Los demás escriben qué es', '⚡', 'Rápido da más puntos'],

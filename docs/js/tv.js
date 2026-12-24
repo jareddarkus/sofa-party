@@ -71,7 +71,8 @@ function dress(name) {
   hemi.intensity = night ? .45 : 1.75;
   violet.intensity = night ? .35 : .55;
   sun.intensity = night ? .35 : 2.5;
-  for (const light of spots) light.intensity = night && name !== 'planes' ? 2.1 : 0;
+  for (const light of spots) light.intensity = night && name !== 'planes' && name !== 'karts' ? 2.1 : 0;
+  if (night && name === 'karts') { hemi.intensity = 1; sun.intensity = .8; }
   sun.color.set(night ? 0xaebcff : 0xffcf8a);
   scene.fog.color.set(scenery.colors.low);
   [scene.fog.near, scene.fog.far] = scenery.fog ?? [45, 150];
@@ -550,7 +551,35 @@ function frame(now) {
   const dt = Math.min((now - last) / 1000, .05);
   last = now;
   step(dt);
-  dof(scene, camera, lens());
+  draw3d();
+}
+const windowCamera = new THREE.PerspectiveCamera(62, 1, .3, 700);
+function draw3d() {
+  const wanted = lens();
+  if (screen !== 'playing' || !stage.split) return dof(scene, camera, wanted);
+  const size = renderer.getSize(new THREE.Vector2());
+  renderer.setScissorTest(true);
+  stage.split.forEach((view, i) => {
+    const [x, y, w, h] = view.rect;
+    const box = [Math.round(x * size.x), Math.round((1 - y - h) * size.y), Math.round(w * size.x) - 2, Math.round(h * size.y) - 2];
+    renderer.setViewport(...box);
+    renderer.setScissor(...box);
+    windowCamera.aspect = box[2] / box[3];
+    windowCamera.fov = windowCamera.aspect > 2.4 ? 48 : 62;
+    windowCamera.updateProjectionMatrix();
+    windowCamera.position.set(...view.eye);
+    windowCamera.lookAt(...view.look);
+    scenery?.update(0, windowCamera);
+    stage.billboard(windowCamera);
+    for (const o of stage.root.children) if (o.userData.isTag) o.quaternion.copy(windowCamera.quaternion);
+    if (view.hide) view.hide.visible = false;
+    renderer.shadowMap.autoUpdate = i === 0;
+    renderer.render(scene, windowCamera);
+    if (view.hide) view.hide.visible = true;
+  });
+  renderer.shadowMap.autoUpdate = true;
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, size.x, size.y);
 }
 // how much to blur, and where to focus, for what is on screen now
 const focusAt = new THREE.Vector3();
@@ -578,13 +607,14 @@ function step(dt) {
     const crowd = [...lobbyActors.values()].filter(a => !a.target);
     crowd[Math.random() * crowd.length | 0]?.play(['Cheer', 'Interact', 'Jump_Idle'][Math.random() * 3 | 0], true, 1.2);
   }
-  const k = stage.snap ? 1 : 1 - Math.exp(-dt * (flight ? 1.8 : 3.5));
+  const k = stage.snap ? 1 : 1 - Math.exp(-dt * (flight ? 1.8 : stage.ease ?? 3.5));
   stage.snap = false;
   eye.lerp(stage.eye, k);
   look.lerp(stage.look, k);
   camera.position.copy(eye);
   // the camera is always gently alive, and jolts on big hits
-  const sway = screen === 'playing' ? .28 : .9;
+  const sway = screen === 'playing' ? stage.sway ?? .28 : .9;
+  if (screen === 'playing' && stage.sway === 0) shake = 0;
   camera.position.x += Math.sin(clock * .31) * sway + (Math.random() - .5) * shake;
   camera.position.y += Math.sin(clock * .47) * sway * .4 + (Math.random() - .5) * shake;
   shake = shake < .01 ? 0 : shake * Math.exp(-dt * 6);
@@ -595,4 +625,4 @@ renderer.setAnimationLoop(frame);
 
 // handles for testing from the console
 window.sofa = { action, look: () => randomLook(), players: () => players, match: () => match, screen: () => screen, stage,
-  advance(seconds) { for (let t = 0; t < seconds; t += .05) step(.05); dof(scene, camera, lens()); } };
+  advance(seconds) { for (let t = 0; t < seconds; t += .05) step(.05); draw3d(); } };

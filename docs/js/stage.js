@@ -119,6 +119,8 @@ export class Stage {
     this.sky = '#b2def4';
   }
   add(...objects) { this.root.add(...objects); return objects[0]; }
+  // a game can ask for a steadier camera: how fast it follows, how much it drifts, whether hits jolt it
+  calm(ease, sway = 0) { this.ease = ease; this.sway = sway; }
   camera(eye, look, snap = false) { this.eye.set(...eye); this.look.set(...look); this.snap ||= snap; }
   actor(player, scale = 1) {
     const actor = new Actor(player, this.makeAvatar(player.look));
@@ -164,5 +166,7 @@ export class Stage {
     this.ground = null;
     this.faces = [];
     this.sky = '#b2def4';
+    this.ease = this.sway = undefined;
+    this.split = null;                     // several windows, one per racer
   }
 }

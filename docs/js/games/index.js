@@ -16,13 +16,14 @@ export const GAMES = [
   { id: 'cooking', name: 'Cocina loca', icon: '🍳', min: 1, max: 4, blurb: 'Cocinad en equipo antes de que se vayan los clientes', how: 'Coge ingredientes, córtalos o cocínalos, ponlos en un plato y sírvelos en la campana verde.' },
   { id: 'football', name: 'Balón gigante', icon: '⚽', min: 2, max: 8, blurb: 'Fútbol con una pelota enorme', how: 'Mueve con la palanca y usa Placaje para pegar fuerte. El primero en 5 goles gana.' },
   { id: 'planes', name: 'Avionetas', icon: '✈️', min: 1, max: 8, blurb: 'Vuela por los aros alrededor de la isla', how: 'Mueve la avioneta con la palanca, pasa por los aros y usa el turbo. Gana quien tenga más puntos.' },
+  { id: 'karts', name: 'Karts', icon: '🏎️', min: 1, max: 8, blurb: 'Carreras con derrapes, saltos y sorpresas', how: 'Gira con la palanca, derrapa para ganar turbo, salta y usa los objetos de las cajas. Tres vueltas.' },
   { id: 'sumo', name: 'Guantazos', icon: '🥊', min: 2, max: 8, blurb: 'Tira a los demás al agua', how: 'Muévete por el ring y empuja con el guante. El último en pie gana la ronda.' },
   { id: 'creatures', name: 'Bichos', icon: '🐲', min: 2, max: 4, blurb: 'Combates de criaturas por turnos', how: 'Elige tu bicho. Cada tipo es fuerte contra otros. ¡Sé el último en pie!' },
 ];
 // the menu shows the games in these groups
 export const GROUPS = [
   ['🎉 Fiesta y palabras', ['impostor', 'werewolf', 'drawing', 'whoismost', 'trivia']],
-  ['🏅 Deportes', ['bowling', 'tennis', 'pingpong', 'archery', 'football', 'planes', 'sumo']],
+  ['🏅 Deportes', ['karts', 'bowling', 'tennis', 'pingpong', 'archery', 'football', 'planes', 'sumo']],
   ['♟️ Tablero y cartas', ['tictactoe', 'connect4', 'chess', 'conquest', 'poker']],
   ['🤝 Aventuras', ['cooking', 'creatures']],
 ];

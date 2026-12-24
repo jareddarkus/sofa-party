@@ -33,7 +33,10 @@ export default {
       s.seat = [(i % 2 ? 1 : -1) * (3.4 + Math.floor(i / 4)), 7.5 - Math.floor(i / 2) % 2 * 2.4];
       s.actor.place(s.seat[0], -.1, s.seat[1], Math.PI);
     });
-    const camHome = () => ctx.stage.camera([0, 4.2, 12.5], [0, 0, -3]);
+    // one unbroken move: from behind the bowler, along the lane with the ball, stopping short of the pins
+    ctx.stage.calm(2.4);
+    const camAt = k => ctx.stage.camera([0, 4.2 + .4 * k, 12.5 - 16 * k], [0, 0, -3 - 10 * k]);
+    const camHome = () => camAt(0);
 
     function rack() {
       standing = SPOTS.map(() => true);
@@ -151,7 +154,8 @@ export default {
           bowl.rotation.z -= rolling.vx * dt / BALL_R;
           if (rolling.z < DECK - 3.6) { rolling.vz = 0; rolling.vx = 0; rolling.curve = 0; bowl.visible = false; }
           else bowl.visible = true;
-          if (rolling.z < -5) ctx.stage.camera([0, 4.6, -3.5], [0, 0, DECK - 1]);
+          const gone = clamp((START - 2 - rolling.z) / 14, 0, 1);
+          camAt(gone * gone * (3 - 2 * gone));
           if (rolling.z < DECK - 3.5 && !sim.moving()) quiet += dt;
           draw();
           if (quiet > .8 || rolling.time > 8) { bowl.visible = true; settle(); }

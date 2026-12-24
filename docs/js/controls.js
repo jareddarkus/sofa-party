@@ -201,5 +201,9 @@ function stick(main, set, v, io) {
   base.onpointerdown = e => { active = e.pointerId; base.setPointerCapture(active); move(e, true); };
   base.onpointermove = e => { if (e.pointerId === active) move(e); };
   base.onpointerup = base.onpointercancel = release;
-  main.querySelectorAll('[data-p]').forEach(b => b.onpointerdown = e => { e.preventDefault(); navigator.vibrate?.(20); io.send({ press: b.dataset.p }); });
+  main.querySelectorAll('[data-p]').forEach(b => {
+    const held = v.buttons.find(x => x.id === b.dataset.p)?.hold;
+    b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); navigator.vibrate?.(20); io.send({ press: b.dataset.p, ...(held && { down: true }) }); };
+    if (held) b.onpointerup = b.onpointercancel = () => io.send({ press: b.dataset.p, down: false });
+  });
 }

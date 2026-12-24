@@ -117,7 +117,7 @@ export function dressFloors(...roots) {
   for (const root of roots) {
     root.updateMatrixWorld(true);
     root.traverse(o => {
-      if (!o.isMesh || o.isInstancedMesh || !o.material.isMeshStandardMaterial || o.material.map || o.material.transparent) return;
+      if (!o.isMesh || o.isInstancedMesh || !o.material.isMeshStandardMaterial || o.material.map || o.material.transparent || o.material.vertexColors) return;      // painted roads stay smooth
       let kind = o.userData.surface;
       box.setFromObject(o).getSize(size);
       if (!kind) {

@@ -56,7 +56,7 @@ export function levels(musicSteps, sfxSteps) {
   musicLevel = musicSteps / 10;
   sfxLevel = sfxSteps / 10;
   if (master) master.gain.value = .75 * sfxLevel;
-  if (player) { clearInterval(player.fading); player.volume = VOLUME * musicLevel; }
+  if (player) { clearInterval(player.fading); player.volume = loud(player.song); }
 }
 
 // ---- the audience ----
@@ -92,11 +92,22 @@ export function ambience(on) {
 
 // ---- music: Kevin MacLeod (incompetech.com), CC BY 4.0 ----
 const LISTS = {
-  lobby: ['local-forecast-elevator', 'carefree', 'wallpaper', 'lobby-time'],
+  lobby: ['wallpaper', 'lobby-time', 'beachfront-celebration', 'happy-bee'],      // the ones with a proper bass
   game: ['life-of-riley', 'happy-alley', 'cheery-monday', 'beachfront-celebration', 'pinball-spring', 'happy-bee'],
   calm: ['bossa-antigua', 'easy-lemon', 'investigations'],
 };
 const VOLUME = .4;
+// how strong each recording is, so that they all play about as loud as each other
+const STRENGTH = { 'local-forecast-elevator': .05, carefree: .062, wallpaper: .259, 'lobby-time': .123, 'life-of-riley': .104, 'happy-alley': .165, 'cheery-monday': .206, 'beachfront-celebration': .263, 'pinball-spring': .191, 'happy-bee': .234, 'bossa-antigua': .065, 'easy-lemon': .136, investigations: .076 };
+const loud = song => Math.min(1, VOLUME * musicLevel * Math.min(2.2, .18 / (STRENGTH[song] ?? .18)));
+// the song picked for the menu in the settings; empty means a bit of each
+export const SONGS = ['', 'wallpaper', 'lobby-time', 'beachfront-celebration', 'happy-bee', 'cheery-monday', 'happy-alley', 'pinball-spring', 'life-of-riley', 'easy-lemon', 'carefree'];
+let menuSong = '';
+export function choose(song) {
+  if (song === menuSong) return;
+  menuSong = song;
+  if (ac && playing === 'lobby') start('lobby');
+}
 let wanted = null, playing = null, player = null;
 const queue = {};
 function nextSong(mood) {
@@ -119,10 +130,12 @@ function start(mood) {
   player = null;
   playing = mood;
   if (!LISTS[mood] || muted) return;
-  const el = new Audio(`assets/music/${nextSong(mood)}.mp3`);
+  const song = mood === 'lobby' && menuSong ? menuSong : nextSong(mood);
+  const el = new Audio(`assets/music/${song}.mp3`);
+  el.song = song;
   el.volume = 0;
   el.onended = () => { if (player === el) { player = null; start(mood); } };
-  el.play().then(() => { if (player === el) fade(el, VOLUME * musicLevel); }).catch(() => { if (player === el) player = null; drop(el); });
+  el.play().then(() => { if (player === el) fade(el, loud(song)); }).catch(() => { if (player === el) player = null; drop(el); });
   player = el;
 }
 export function music(name) {

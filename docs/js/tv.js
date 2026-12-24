@@ -4,6 +4,7 @@ import { Stage, THREE } from './stage.js';
 import { createAvatar, randomLook, jobs as people } from './avatar.js';
 import { load as loadProp } from './props.js';
 import { FILES, PROPS } from './manifest.js';
+import { useTabler, watchIcons } from './icons.js';
 import { run, file, progress, finish as loaded } from './loading.js';
 import { stepsHTML, LOCK_MS } from './howto.js';
 import { createCursors } from './cursors.js';
@@ -205,7 +206,7 @@ function onPhone(id, msg) {
       audio.sfx('join');
     }
     Object.assign(player, { name: String(h.name || 'Jugador').slice(0, 14), look: h.look ?? player.look ?? randomLook(), connected: true });
-    room.send(id, { me: { color: player.color, name: player.name, leader: id === leader(), spanish: settings.spanish } });
+    room.send(id, { me: { color: player.color, name: player.name, leader: id === leader(), spanish: settings.spanish, tabler: settings.tabler } });
     if (match) {
       if (match.views.has(id)) match.resend(id);
       else room.send(id, { view: { k: 'msg', title: '¡Ya casi!', text: 'Entras en la siguiente partida.' } });
@@ -452,7 +453,7 @@ async function startGame(id) {
   flyIn();
   if (intro) showHow(info);
   else $('#how').classList.add('hidden');
-  for (const p of humans()) room.send(p.id, { me: { color: p.color, name: p.name, leader: p.id === leader(), spanish: settings.spanish } });
+  for (const p of humans()) room.send(p.id, { me: { color: p.color, name: p.name, leader: p.id === leader(), spanish: settings.spanish, tabler: settings.tabler } });
 }
 
 function finish({ winners, scores, title, ranking: order }) {
@@ -549,8 +550,12 @@ drawMenu();
 // ---------- settings ----------
 const volumeRow = (key, name) => `<div class="row"><b>${name}</b><span><button data-act="set" data-arg="${key}:-1">➖</button><i>${'▮'.repeat(settings[key])}${'▯'.repeat(10 - settings[key])}</i><button data-act="set" data-arg="${key}:1">➕</button></span></div>`;
 const choiceRow = (key, name, off, on) => `<div class="row"><b>${name}</b><span><button data-act="set" data-arg="${key}:0" aria-pressed="${!settings[key]}">${off}</button><button data-act="set" data-arg="${key}:1" aria-pressed="${settings[key]}">${on}</button></span></div>`;
+const songName = song => song ? song.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' ') : 'Variada';
+const songRow = () => `<div class="row"><b>🎶 Canción</b><span><button data-act="set" data-arg="song:-1">◀</button><i class="song">${songName(settings.song)}</i><button data-act="set" data-arg="song:1">▶</button></span></div>`;
 function drawSettings() {
   $('#settings').innerHTML = `<div class="big">⚙️ Ajustes</div>${volumeRow('music', '🎵 Música')}${volumeRow('sfx', '🔔 Efectos')}
+    ${songRow()}
+    ${choiceRow('tabler', '✨ Iconos', 'Emojis', 'Tabler')}
     ${choiceRow('spanish', '🌐 Idioma', 'English', 'Español')}
     ${choiceRow('night', '🌙 Modo noche', 'Día', 'Noche')}
     ${choiceRow('chess3d', '♟️ Ajedrez', 'Fichas redondas', 'Piezas 3D')}${choiceRow('creatures', '🐲 Bichos', 'Oculto', 'Visible')}
@@ -558,7 +563,14 @@ function drawSettings() {
 }
 function setting(arg) {
   const [key, v] = arg.split(':');
-  change(key, typeof settings[key] === 'number' ? Math.max(0, Math.min(10, settings[key] + +v)) : v === '1');
+  const songs = audio.SONGS;
+  if (key === 'song') change(key, songs[(songs.indexOf(settings.song) + +v + songs.length) % songs.length]);
+  else change(key, typeof settings[key] === 'number' ? Math.max(0, Math.min(10, settings[key] + +v)) : v === '1');
+  audio.choose(settings.song);
+  if (key === 'tabler') {
+    useTabler(settings.tabler);
+    for (const p of humans()) room.send(p.id, { me: { color: p.color, name: p.name, leader: p.id === leader(), spanish: settings.spanish, tabler: settings.tabler } });
+  }
   audio.levels(settings.music, settings.sfx);
   audio.sfx('pop');
   if (key === 'spanish') return location.reload();           // the whole page starts over in the new language
@@ -594,6 +606,9 @@ $('#code').textContent = code;
 
 goLobby();
 watch();
+watchIcons();
+useTabler(settings.tabler);
+audio.choose(settings.song);
 // everything is fetched and built behind the loading screen, then the first picture is warmed up
 async function boot() {
   await run(people(), 0, .45, 4);

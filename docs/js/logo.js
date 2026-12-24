@@ -32,6 +32,8 @@ export function logoSVG(size = null) {
   const layer = draw => placed.map(l => `<g class="lt" style="animation-delay:${l.i * .09}s"><g transform="${l.at}" fill="none" stroke-linecap="round" stroke-linejoin="round">${draw(l)}</g></g>`).join('');
   const line = (d, colour, w, extra = '') => `<path d="${d}" stroke="${colour}" stroke-width="${w}" ${extra}/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}"${size ? ` width="${size}" height="${size * height / width}"` : ''} aria-label="WeParty!" role="img">
+<g opacity=".1">${layer(l => line(l.d, INK, 56, 'transform="translate(0 16)"'))}</g>
+<g opacity=".14">${layer(l => line(l.d, INK, 49, 'transform="translate(0 16)"'))}</g>
 ${layer(l => line(l.d, INK, 46, 'transform="translate(0 10)"') + line(l.d, INK, 46))}
 ${layer(l => line(l.d, '#ffffff', 35))}
 ${layer(l => line(l.d, FILL[l.group][1], 22, 'transform="translate(0 2)"') + line(l.d, FILL[l.group][0], 19) + line(l.shine, '#ffffff', 4.5, 'opacity=".8"'))}

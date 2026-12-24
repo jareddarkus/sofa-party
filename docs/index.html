@@ -18,7 +18,7 @@
   #lobby>button{margin:.25em .15em}
   h1{font-size:2.2em;line-height:1;letter-spacing:-.02em}
   h1.logo{line-height:0;white-space:nowrap}
-  h1.logo svg{height:1.7em;max-width:100%;overflow:visible;filter:drop-shadow(0 .08em .12em rgba(30,18,70,.3))}
+  h1.logo svg{height:1.7em;max-width:100%;overflow:visible}
   h1.logo .lt{animation:hop 2.4s ease-in-out infinite}
   @keyframes hop{0%,55%,100%{transform:none}25%{transform:translateY(-.14em) rotate(-4deg)}40%{transform:translateY(.02em) scale(1.04,.95)}}
   #lobby{background:#fff}
@@ -45,6 +45,8 @@
   #settings .row{display:flex;justify-content:space-between;align-items:center;gap:1em;background:#f3ead4;border-radius:20px;padding:.7em 1em;margin:.8em 0}
   #settings .row span{display:flex;align-items:center;gap:.6em}
   #settings .row i{font-style:normal;letter-spacing:.05em;color:var(--green)}
+  #settings .row i.song{letter-spacing:0;min-width:11em;text-align:center;font-weight:900}
+  #settings{max-height:96vh;overflow-y:auto}
   #series{display:flex;flex-wrap:wrap;gap:.6em;align-items:center;margin:.2em 0 1.1em;font-size:1.1em}
   .general{background:#f3ead4;border-radius:20px;padding:.6em 1em;margin:.2em 0 1em}
   .general .big{font-size:1.3em}

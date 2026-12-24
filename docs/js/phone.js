@@ -5,10 +5,13 @@ import { api } from './api.js';
 import { wardrobe } from './wardrobe.js';
 import { randomLook, jobs as people } from './avatar.js';
 import { run, finish } from './loading.js';
+import { useTabler, watchIcons } from './icons.js';
 import { renderView } from './controls.js';
 import { tr, setSpanish, watch } from './i18n.js';
 setSpanish(localStorage.spanish === '1');
 watch();
+watchIcons();
+useTabler(localStorage.tabler === '1');
 
 const main = document.getElementById('main');
 const params = new URLSearchParams(location.search);
@@ -123,6 +126,7 @@ function connect() {
     onData: d => {
       if (d.hi) hello();
       if (d.me && 'spanish' in d.me && d.me.spanish !== (localStorage.spanish === '1')) { localStorage.spanish = d.me.spanish ? '1' : ''; return location.reload(); }
+      if (d.me && 'tabler' in d.me) { localStorage.tabler = d.me.tabler ? '1' : ''; useTabler(d.me.tabler); }
       if (d.me) { color = d.me.color; leader = d.me.leader; header(); if (!lastView) screen(`<h1>¡Dentro, ${esc(me.name)}!</h1><p>Mira la tele.</p>`); }
       if (d.full) screen('<h2>La sala está llena</h2>');
       if (d.view) show(d.view);

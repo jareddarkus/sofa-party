@@ -111,6 +111,7 @@ export function createAvatar(look) {
     next.play();
     if (rig.action && !same) rig.action.crossFadeTo(next, fade, false);
     rig.action = next;
+    rig.base = next.timeScale;
   }
 
   async function set(newLook) {
@@ -180,6 +181,8 @@ export function createAvatar(look) {
       start(fade);
     },
     update(dt) { rig?.mixer.update(dt); },
+    // play the current movement faster or slower, to match the feet to the ground
+    pace(k) { if (rig?.action) rig.action.timeScale = rig.base * k; },
   };
   api.ready = set(look);
   return api;

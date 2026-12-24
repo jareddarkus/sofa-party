@@ -8,7 +8,10 @@ import { hostRoom } from './net.js';
 import { PLAYER_COLORS } from './config.js';
 import { GAMES, loadGame, GROUPS } from './games/index.js';
 import * as audio from './audio.js';
+import { settings, change } from './settings.js';
+audio.levels(settings.music, settings.sfx);
 import { createScenery } from './scenery.js';
+import { dressFloors } from './textures.js';
 import qrcode from '../vendor/qrcode.mjs';
 
 const $ = s => document.querySelector(s);
@@ -50,11 +53,16 @@ function dress(name) {
   }
   scenery = createScenery(name, stage);
   scene.add(scenery.root);
+  dressFloors(scenery.root);
+  dressFloors(stage.root);
   const night = scenery.night;
   hemi.intensity = night ? .85 : 1.75;
   sun.intensity = night ? .9 : 2.5;
   sun.color.set(night ? 0xaebcff : 0xffcf8a);
   scene.fog.color.set(scenery.colors.low);
+  [scene.fog.near, scene.fog.far] = scenery.fog ?? [45, 150];
+  camera.far = scenery.fog ? 700 : 300;
+  camera.updateProjectionMatrix();
   renderer.toneMappingExposure = night ? 1.1 : 1;
 }
 // what the audience does about each thing that happens
@@ -136,7 +144,7 @@ function onPhone(id, msg) {
       players.push(player);
       audio.sfx('join');
     }
-    Object.assign(player, { name: String(h.name || 'Jugador').slice(0, 14), look: h.look, connected: true });
+    Object.assign(player, { name: String(h.name || 'Jugador').slice(0, 14), look: h.look ?? player.look ?? randomLook(), connected: true });
     room.send(id, { me: { color: player.color, name: player.name, leader: id === leader() } });
     if (match) {
       if (match.views.has(id)) match.resend(id);
@@ -155,7 +163,7 @@ function onPhone(id, msg) {
 // ---------- screens ----------
 function phoneView() {
   if (screen === 'results') return results.view;
-  return { k: 'home', screen, games: GAMES.map(({ id, name, icon }) => ({ id, name, icon })) };
+  return { k: 'home', screen, games: GAMES.filter(g => shown(g.id)).map(({ id, name, icon }) => ({ id, name, icon })) };
 }
 function sendHome(p) {
   if (!p.bot && p.connected) room.send(p.id, { view: { ...phoneView(), leader: p.id === leader() } });
@@ -190,9 +198,10 @@ function lobbyCrowd() {
 }
 
 function refresh() {
+  drawSeries();
   $('#players').innerHTML = players.map(p => `<span class="chip ${p.connected ? '' : 'off'}" style="border-color:${p.color}">${p.id === leader() ? '👑 ' : p.bot ? '' : '🙂 '}${esc(p.name)}</span>`).join('')
     || '<i>Esperando jugadores…</i>';
-  if (screen === 'lobby') lobbyCrowd();
+  if (screen === 'lobby' && !demo) lobbyCrowd();
   if (screen !== 'playing') players.forEach(sendHome);
 }
 
@@ -208,6 +217,27 @@ function show(name) {
   refresh();
 }
 
+// behind the title: a few bots having a kick-about, in silence, until the party starts
+let demo = null;
+async function startDemo() {
+  if (!$('#splash')) return;
+  const game = await loadGame('football');
+  if (!$('#splash')) return;
+  demo?.dispose();
+  stage.clear();
+  lobbyActors = new Map();
+  document.body.classList.add('demo');
+  const bots = ['Pepa', 'Lolo', 'Curro', 'Tina', 'Rufo', 'Nina'].map((name, i) => ({ id: `demo${i}`, name, look: randomLook(), color: PLAYER_COLORS[i], bot: true, connected: true }));
+  demo = createMatch(game, bots, { ...env, sendView() {}, buzz() {}, hud() {}, banner() {}, sound() {}, onEnd: () => setTimeout(startDemo, 2000) });
+  dress('football');
+}
+function endDemo() {
+  if (!demo) return;
+  demo.dispose();
+  demo = null;
+  document.body.classList.remove('demo');
+  goLobby();
+}
 function goLobby() {
   stopMatch();
   players = players.filter(p => p.connected || p.bot);
@@ -223,6 +253,7 @@ const results = { view: null };
 let bannerTimer;
 const env = {
   stage,
+  options: settings,
   sendView: (id, view) => {
     const p = players.find(p => p.id === id);
     if (p && !p.bot) room.send(id, { view: intro ? waitView(id) : view });
@@ -269,6 +300,23 @@ const env = {
 
 // Before a game: the instructions stay up until every person holding a phone has pressed "¡Vamos!".
 const ready = new Set();
+
+// ---------- a match is four games; points from each add up ----------
+const GAMES_PER_MATCH = 4, PLACE = [10, 7, 5, 3, 2, 1, 1, 1];
+let series = { played: 0, totals: {} };
+const newSeries = () => { series = { played: 0, totals: {} }; drawSeries(); };
+const standings = () => players.filter(p => p.id in series.totals).sort((a, b) => series.totals[b.id] - series.totals[a.id]);
+const chips = () => standings().map(p => `<span class="chip" style="border-color:${p.color}">${esc(p.name)} · ${series.totals[p.id]}</span>`).join('');
+function drawSeries() {
+  const n = Math.min(series.played + 1, GAMES_PER_MATCH);
+  $('#series').innerHTML = `<b>Partida: juego ${series.played >= GAMES_PER_MATCH ? 1 : n} de ${GAMES_PER_MATCH}</b>${series.played < GAMES_PER_MATCH ? chips() : ''}`;
+}
+// everyone scores by how many finished ahead of them in this game
+function award(ranking, winners, scores, order) {
+  const value = p => winners.includes(p.id) ? Infinity : order ? -order.indexOf(p.id) : scores[p.id] ?? -Infinity;
+  for (const p of ranking) series.totals[p.id] = (series.totals[p.id] ?? 0) + PLACE[Math.min(7, ranking.filter(o => value(o) > value(p)).length)];
+  series.played++;
+}
 const silenced = () => $('#mute').textContent === '🔇';
 const players_in = () => humans().filter(p => p.connected && match?.views.has(p.id));
 const waitView = id => {
@@ -308,12 +356,13 @@ async function startGame(id) {
   const info = GAMES.find(g => g.id === id);
   if (!info) return;
   stopMatch();
+  if (series.played >= GAMES_PER_MATCH) newSeries();
   show('playing');
   env.banner('Preparando…', 30);
   const game = await loadGame(id);
   if (screen !== 'playing') return;
   // make sure there are enough players, and no more than the game allows
-  players = players.filter(p => !p.auto);     // stand-ins added for the previous game leave
+  players = players.filter(p => !p.auto || series.played > 0);     // stand-ins added for the previous game leave
   while (players.filter(p => p.connected || p.bot).length < info.min) addBot(true);
   const active = players.filter(p => p.connected || p.bot);
   const seats = [...active.filter(p => !p.bot), ...active.filter(p => p.bot)].slice(0, info.max);
@@ -334,16 +383,21 @@ async function startGame(id) {
   for (const p of humans()) room.send(p.id, { me: { color: p.color, name: p.name, leader: p.id === leader() } });
 }
 
-function finish({ winners, scores, title }) {
+function finish({ winners, scores, title, ranking: order }) {
   const seats = match?.views ? [...match.views.keys()] : [];
   const ranking = players.filter(p => seats.includes(p.id) || p.id in scores).sort((a, b) => (winners.includes(b.id) - winners.includes(a.id)) || (scores[b.id] ?? 0) - (scores[a.id] ?? 0));
   const names = players.filter(p => winners.includes(p.id)).map(p => p.name);
   const headline = title || (names.length ? `¡Gana ${names.join(' y ')}!` : '¡Empate!');
+  if (order) ranking.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+  award(ranking, winners, scores, order);
+  const last = series.played >= GAMES_PER_MATCH;
+  const table = standings(), best = table.filter(p => series.totals[p.id] === series.totals[table[0]?.id]);
+  const summary = last ? `🏆 ¡${best.map(p => p.name).join(' y ')} gana la partida!` : `Partida: ${series.played} de ${GAMES_PER_MATCH} juegos`;
   audio.sfx(winners.length ? 'win' : 'bell');
   react(winners.length ? 'win' : 'fall');
   match = null;
   screen = 'results';
-  results.view = { k: 'results', title: headline };
+  results.view = { k: 'results', title: headline, text: summary, last };
   setTimeout(() => {
     if (screen !== 'results') return;
     stage.clear();
@@ -358,11 +412,12 @@ function finish({ winners, scores, title }) {
       stage.add(block);
       stage.actor(p).place(x, won ? .9 : .3, 0).play(won ? 'Cheer' : winners.length ? 'Sit_Floor_Idle' : 'Idle');
     });
-    stage.camera([0, 4, Math.max(10, ranking.length * 2.2)], [0, .8, 0], true);
+    stage.camera([0, 4, Math.max(10, ranking.length * 2.2)], [0, -.9, 0], true);
     flyIn();
     if (winners.length) confetti(160);
     $('#results').innerHTML = `<div class="big">${esc(headline)}</div><ol>${ranking.map(p => `<li class="chip" style="border-color:${p.color}">${esc(p.name)}${p.id in scores ? ` · ${scores[p.id]}` : ''}</li>`).join('')}</ol>
-      <button class="primary" data-act="again">🔁 Otra</button> <button data-act="menu">🎮 Otro juego</button> <button data-act="lobby">🏠 Sala</button>`;
+      <div class="general"><div class="big">${esc(summary)}</div><ol>${chips()}</ol></div>
+      ${last ? '<button class="primary" data-act="newmatch">🔄 Partida nueva</button>' : '<button class="primary" data-act="menu">➡️ Siguiente juego</button> <button data-act="again">🔁 Repetir juego</button>'} <button data-act="lobby">🏠 Sala</button>`;
     $('#sketch').classList.add('hidden');
     $('#hud').innerHTML = '';
     $('#banner').classList.add('hidden');
@@ -390,6 +445,9 @@ function action(act, arg, from) {
   else if (act === 'play') startGame(arg);
   else if (act === 'again' && gameId) startGame(gameId);
   else if (act === 'go') { if (intro) endIntro(); }
+  else if (act === 'settings') { const panel = $('#settings'); drawSettings(); panel.classList.toggle('hidden'); $('#shade').classList.toggle('hidden', panel.classList.contains('hidden')); }
+  else if (act === 'set') setting(arg);
+  else if (act === 'newmatch') { newSeries(); $('#settings').classList.add('hidden'); $('#shade').classList.add('hidden'); if (screen === 'results') action('menu'); }
   else if (act === 'wave') lobbyActors.get(from)?.play('Cheer', true, 1.5);
 }
 
@@ -403,7 +461,29 @@ const cursors = createCursors($('#cursors'), (id, target) => {
 // ---------- DOM ----------
 const gameButton = (g, i) => `<button style="--i:${i}" data-act="play" data-arg="${g.id}"><i>${g.icon}</i><b>${g.name}</b><small>${g.blurb}</small></button>`;
 let tile = 0;
-$('#games').innerHTML = GROUPS.map(([name, ids]) => `<section><h3>${name}</h3><div>${ids.map(id => gameButton(GAMES.find(g => g.id === id), tile++)).join('')}</div></section>`).join('');
+const shown = id => id !== 'creatures' || settings.creatures;
+function drawMenu() {
+  tile = 0;
+  $('#games').innerHTML = GROUPS.map(([name, ids]) => `<section><h3>${name}</h3><div>${ids.filter(shown).map(id => gameButton(GAMES.find(g => g.id === id), tile++)).join('')}</div></section>`).join('');
+}
+drawMenu();
+
+// ---------- settings ----------
+const volumeRow = (key, name) => `<div class="row"><b>${name}</b><span><button data-act="set" data-arg="${key}:-1">➖</button><i>${'▮'.repeat(settings[key])}${'▯'.repeat(10 - settings[key])}</i><button data-act="set" data-arg="${key}:1">➕</button></span></div>`;
+const choiceRow = (key, name, off, on) => `<div class="row"><b>${name}</b><span><button data-act="set" data-arg="${key}:0" aria-pressed="${!settings[key]}">${off}</button><button data-act="set" data-arg="${key}:1" aria-pressed="${settings[key]}">${on}</button></span></div>`;
+function drawSettings() {
+  $('#settings').innerHTML = `<div class="big">⚙️ Ajustes</div>${volumeRow('music', '🎵 Música')}${volumeRow('sfx', '🔔 Efectos')}
+    ${choiceRow('chess3d', '♟️ Ajedrez', 'Fichas redondas', 'Piezas 3D')}${choiceRow('creatures', '🐲 Bichos', 'Oculto', 'Visible')}
+    <button data-act="newmatch">🔄 Empezar partida nueva</button> <button class="primary" data-act="settings">Cerrar</button>`;
+}
+function setting(arg) {
+  const [key, v] = arg.split(':');
+  change(key, typeof settings[key] === 'number' ? Math.max(0, Math.min(10, settings[key] + +v)) : v === '1');
+  audio.levels(settings.music, settings.sfx);
+  audio.sfx('pop');
+  drawMenu();
+  drawSettings();
+}
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
@@ -420,6 +500,7 @@ $('#splash').addEventListener('click', () => {
   audio.music('lobby');
   document.documentElement.requestFullscreen?.().catch(() => {});
   $('#splash').remove();
+  endDemo();
 });
 if (params.has('fast')) $('#splash').remove();
 
@@ -431,7 +512,7 @@ $('#url').textContent = new URL('p.html', location.href).href.replace(/^https?:\
 $('#code').textContent = code;
 
 goLobby();
-preload().catch(e => console.warn('models', e));
+preload().catch(e => console.warn('models', e)).then(startDemo);
 for (let i = 0; i < +(params.get('bots') ?? 0); i++) addBot();
 
 let last = performance.now();
@@ -443,9 +524,10 @@ function frame(now) {
 }
 function step(dt) {
   if (!intro) match?.tick(dt);
+  demo?.tick(dt);
   cursors.update(dt, screen !== 'playing');
   stage.update(dt);
-  scenery?.update(dt);
+  scenery?.update(dt, camera);
   if (document.body.dataset.sky !== stage.sky) document.body.style.background = stage.sky === '#b2def4' ? '' : (document.body.dataset.sky = stage.sky);
   if (stage.sky === '#b2def4') document.body.dataset.sky = stage.sky;
   clock += dt;
@@ -471,5 +553,5 @@ function step(dt) {
 renderer.setAnimationLoop(frame);
 
 // handles for testing from the console
-window.sofa = { action, players: () => players, match: () => match, screen: () => screen, stage,
+window.sofa = { action, look: () => randomLook(), players: () => players, match: () => match, screen: () => screen, stage,
   advance(seconds) { for (let t = 0; t < seconds; t += .05) step(.05); renderer.render(scene, camera); } };

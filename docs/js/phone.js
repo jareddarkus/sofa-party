@@ -22,7 +22,7 @@ const screen = (html, centered = true) => {
 };
 const $ = s => main.querySelector(s);
 function header() {
-  document.getElementById('who').textContent = me.name && joined ? me.name : 'Sofá Party';
+  document.getElementById('who').textContent = me.name && joined ? me.name : 'WeParty';
   document.body.style.setProperty('--me', color || '#eadfc8');
   const playing = lastView && !['home', 'results'].includes(lastView.k);
   document.getElementById('tools').innerHTML = !joined || editing ? '' : (leader && playing ? '<button id="quit">✖ Salir del juego</button> ' : '') + '<button id="edit">👕</button>';
@@ -33,7 +33,7 @@ document.getElementById('tools').onclick = e => {
 };
 
 function askCode() {
-  screen(`<h1>Sofá Party</h1><h2>Escribe el código de la tele</h2>
+  screen(`<h1 class="logo">We<span>Party</span></h1><h2>Escribe el código de la tele</h2>
     <input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" style="text-align:center;font-size:40px;letter-spacing:.3em">
     <button class="primary" id="go">Entrar</button>`);
   $('#go').onclick = () => {

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Sofá Party</title>
+<title>WeParty</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🛋️</text></svg>">
 <link rel="stylesheet" href="ui.css">
 <style>
@@ -17,7 +17,16 @@
   #players{background:#f3ead4;border-radius:20px;padding:.8em}
   #lobby>button{margin:.25em .15em}
   h1{font-size:2.2em;line-height:1;letter-spacing:-.02em}
-  h1 span{color:var(--coral)}
+  h1.logo{color:#111;font-weight:900;letter-spacing:-.02em;white-space:nowrap}
+  h1.logo b,h1.logo i{display:inline-block;font-style:normal;animation:hop 2.4s ease-in-out infinite}
+  h1.logo b{color:#111;text-shadow:0 .06em 0 #cfcad8,0 .13em .18em rgba(20,14,40,.22)}
+  h1.logo i{color:#ff8a1f;text-shadow:0 .06em 0 #c65f06,0 .13em .18em rgba(120,60,0,.28)}
+  h1.logo :nth-child(2){animation-delay:.1s}h1.logo :nth-child(3){animation-delay:.2s}h1.logo :nth-child(4){animation-delay:.3s}
+  h1.logo :nth-child(5){animation-delay:.4s}h1.logo :nth-child(6){animation-delay:.5s}h1.logo :nth-child(7){animation-delay:.6s}
+  @keyframes hop{0%,55%,100%{transform:none}25%{transform:translateY(-.14em) rotate(-4deg)}40%{transform:translateY(.02em) scale(1.04,.95)}}
+  #lobby{background:#fff}
+  #shade{position:absolute;inset:0;background:rgba(20,14,40,.45);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);pointer-events:auto;z-index:4;animation:fade .25s backwards}
+  @keyframes fade{from{opacity:0}}
   #qr{width:10em;margin:.6em auto;background:#fff;border-radius:18px;padding:.7em}
   #qr svg{display:block;width:100%;height:auto}
   #code{font-size:2.3em;font-weight:900;letter-spacing:.15em}
@@ -35,6 +44,13 @@
   #games button b{font-size:1.15em}
   #games button i{font-style:normal;font-size:2.8em;line-height:1.1}
   #games button small{font-weight:600;opacity:.75;line-height:1.25}
+  #settings{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(34em,94vw);padding:1.4em 1.8em;text-align:center;z-index:5}
+  #settings .row{display:flex;justify-content:space-between;align-items:center;gap:1em;background:#f3ead4;border-radius:20px;padding:.7em 1em;margin:.8em 0}
+  #settings .row span{display:flex;align-items:center;gap:.6em}
+  #settings .row i{font-style:normal;letter-spacing:.05em;color:var(--green)}
+  #series{display:flex;flex-wrap:wrap;gap:.6em;align-items:center;margin:.2em 0 1.1em;font-size:1.1em}
+  .general{background:#f3ead4;border-radius:20px;padding:.6em 1em;margin:.2em 0 1em}
+  .general .big{font-size:1.3em}
   .credits{margin-top:1.4em;text-align:center;font-size:.75em;opacity:.6}
   #hud{position:absolute;inset:0;overflow:hidden}
   #banner{position:absolute;left:50%;top:19%;transform:translateX(-50%);padding:.5em 1.4em;font-size:2.2em;font-weight:900;text-align:center;max-width:90vw}
@@ -50,10 +66,12 @@
   button.pointed,#games button.pointed{outline:6px solid var(--sun);outline-offset:2px;scale:1.08}
   #who{display:flex;gap:.5em;justify-content:center;flex-wrap:wrap}
   #who .chip{opacity:.65}#who .chip.ok{opacity:1;animation:pop .3s cubic-bezier(.2,1.6,.4,1)}
-  #results{position:absolute;left:50%;bottom:4vh;transform:translateX(-50%);padding:1em 2em;text-align:center;min-width:26em}
+  #results{position:absolute;left:50%;bottom:2vh;transform:translateX(-50%);padding:1em 2em;text-align:center;min-width:26em}
   #results ol{list-style:none;margin:1em 0 1.2em;display:flex;gap:1em;justify-content:center;flex-wrap:wrap}
   #sketch{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);width:min(64vw,92vh);aspect-ratio:4/3;background:#fff;border-radius:24px;border:6px solid var(--line)}
-  #splash{position:fixed;inset:0;display:grid;place-items:center;background:rgba(178,222,244,.85);z-index:5;pointer-events:auto}
+  #splash{position:fixed;inset:0;display:flex;flex-direction:column;gap:2em;align-items:center;justify-content:center;background:rgba(255,255,255,.45);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);z-index:5;pointer-events:auto}
+  body.demo :is(#lobby,#hud,#banner,#top,#cursors){visibility:hidden}
+  #splash .logo{font-size:9em;margin:0}
   /* motion */
   @keyframes rise{from{transform:translateY(1.4em) scale(.9);opacity:0}}
   @keyframes drop{from{translate:0 -1.5em;opacity:0}}
@@ -97,7 +115,7 @@
   <div id="hud"></div>
   <canvas id="sketch" class="hidden" width="1200" height="900"></canvas>
   <div id="lobby" class="card hidden">
-    <h1>Sofá <span>Party</span></h1>
+    <h1 class="logo"><b>W</b><b>e</b><i>P</i><i>a</i><i>r</i><i>t</i><i>y</i></h1>
     <div id="qr"></div>
     <div>Escanea con el móvil o entra en <b id="url"></b></div>
     <div id="code"></div>
@@ -106,19 +124,22 @@
     <button data-act="bot">🤖 Añadir bot</button>
     <button data-act="unbot">➖</button>
   </div>
-  <div id="menu" class="card hidden"><h2>¿A qué jugamos?</h2><div id="games"></div><p class="credits">Música: Kevin MacLeod (incompetech.com), CC BY 4.0 · Modelos: KayKit y Quaternius · Público: Mixkit</p></div>
+  <div id="menu" class="card hidden"><h2>¿A qué jugamos?</h2><div id="series"></div><div id="games"></div><p class="credits">Música: Kevin MacLeod (incompetech.com), CC BY 4.0 · Modelos: KayKit, Quaternius y Kenney · Texturas: ambientCG · Público: Mixkit</p></div>
   <div id="banner" class="card hidden"></div>
   <div id="results" class="card hidden"></div>
   <div id="how" class="card hidden"></div>
+  <div id="shade" class="hidden" data-act="settings"></div>
+  <div id="settings" class="card hidden"></div>
   <div id="cursors"></div>
   <div id="fx"></div>
   <div id="top">
     <button data-act="back" class="hidden" id="back">⬅ Salir</button>
+    <button data-act="settings" aria-label="Ajustes">⚙️</button>
     <button data-act="mute" id="mute" aria-label="Sonido">🔊</button>
     <button data-act="full" aria-label="Pantalla completa">⛶</button>
   </div>
 </div>
-<div id="splash"><button class="primary" style="font-size:2em">▶ Empezar la fiesta</button></div>
+<div id="splash"><h1 class="logo"><b>W</b><b>e</b><i>P</i><i>a</i><i>r</i><i>t</i><i>y</i></h1><button class="primary" style="font-size:2em">▶ Empezar la fiesta</button></div>
 <script type="module" src="js/tv.js"></script>
 </body>
 </html>

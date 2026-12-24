@@ -9,6 +9,7 @@ export function createMatch(game, players, env) {
   const ctx = {
     players,
     stage: env.stage,
+    options: env.options ?? {},
     rng,
     rand: n => Math.floor(rng() * n),
     pick: list => list[Math.floor(rng() * list.length)],

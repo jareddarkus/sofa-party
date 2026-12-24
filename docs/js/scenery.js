@@ -3,6 +3,7 @@
 import * as THREE from '../vendor/three.module.js';
 import { label } from './stage.js';
 import { prop } from './props.js';
+import { water } from './water.js';
 
 // half width of the playing area and how far back it reaches, for each game
 const ARENA = {
@@ -10,7 +11,7 @@ const ARENA = {
   conquest: { x: 13, back: -11 }, cooking: { x: 9.5, back: -7.5 }, creatures: { x: 9.5, back: -8 }, drawing: { x: 10, back: -6 },
   football: { x: 15, back: -11 }, impostor: { x: 8.5, back: -7 }, pingpong: { x: 9, back: -7.5 }, poker: { x: 9.5, back: -7.5 },
   tennis: { x: 11.5, back: -16 }, tictactoe: { x: 9, back: -7 }, trivia: { x: 11, back: -9 }, werewolf: { x: 10.5, back: -10 },
-  whoismost: { x: 10, back: -6 }, lobby: { x: 12, back: -10 }, results: { x: 10, back: -6 },
+  whoismost: { x: 10, back: -6 }, sumo: { x: 11, back: -10.5 }, lobby: { x: 12, back: -10 }, results: { x: 10, back: -6 },
 };
 const SKY = {
   day: { top: '#3f86e0', mid: '#8fc9f4', low: '#ffe3bd', sun: '#fff2c4', ground: '#86bf6a' },
@@ -73,7 +74,7 @@ function audience(seats) {
     group.add(m);
     return m;
   };
-  const people = seats.map(s => ({ ...s, skin: any(SKINS), shirt: any(SHIRTS), phase: rnd(0, 6.28), keen: rnd(.6, 1.3), size: rnd(.9, 1.1), mood: 0 }));
+  const people = seats.map(s => ({ ...s, skin: any(SKINS), shirt: any(SHIRTS), phase: rnd(0, 6.28), keen: rnd(.6, 1.3), size: rnd(.9, 1.1), delay: rnd(0, .45), now: 'idle', up: 0, raise: 0, lean: 0, clap: 0 }));
   const body = part(new THREE.CapsuleGeometry(.24, .28, 6, 14), n, i => people[i].shirt);
   const head = part(new THREE.SphereGeometry(.25, 18, 14), n, i => people[i].skin);
   const hair = part(new THREE.SphereGeometry(.27, 18, 10, 0, Math.PI * 2, 0, Math.PI * .52), n, () => any(HAIRS));
@@ -88,22 +89,29 @@ function audience(seats) {
     bit.updateMatrix();
     mesh.setMatrixAt(i, m.multiplyMatrices(base.matrix, bit.matrix));
   }
-  let time = 0, kind = 'idle', until = 0, nextWave = rnd(14, 30);
+  let time = 0, kind = 'idle', until = 0, changed = 0, nextWave = rnd(14, 30);
   function update(dt) {
     time += dt;
-    if (kind !== 'idle' && time > until) kind = 'idle';
+    if (kind !== 'idle' && time > until) { kind = 'idle'; changed = time; }
     if (kind === 'idle' && time > nextWave) { react('wave', 5); nextWave = time + rnd(20, 40); }
     people.forEach((p, i) => {
+      if (p.now !== kind && time - changed > p.delay) p.now = kind;       // nobody reacts on the very same frame
       let up = Math.abs(Math.sin(time * 1.6 * p.keen + p.phase)) * .04, raise = 0, lean = 0, clap = 0;
-      if (kind === 'cheer') { up = Math.abs(Math.sin(time * 9 * p.keen + p.phase)) * .35; raise = 1; }
-      else if (kind === 'clap') { clap = .5 + .5 * Math.sin(time * 16 + p.phase); up *= 2; }
-      else if (kind === 'ooh') { lean = .28; raise = .45; up = .08; }
-      else if (kind === 'sad') { lean = .22; up = -.1; }
-      else if (kind === 'wave') {
+      if (p.now === 'cheer') { up = Math.abs(Math.sin(time * 9 * p.keen + p.phase)) * .35; raise = 1; }
+      else if (p.now === 'clap') { clap = 1; up *= 2; }
+      else if (p.now === 'ooh') { lean = .28; raise = .45; up = .08; }
+      else if (p.now === 'sad') { lean = .22; up = -.1; }
+      else if (p.now === 'wave') {
         const k = Math.max(0, 1 - Math.abs(p.order - ((time - until + 5) / 4 * 1.3 - .15)) * 7);
         up += k * .35; raise = k;
-      } else if (Math.sin(time * .7 * p.keen + p.phase * 7) > .96) clap = .5 + .5 * Math.sin(time * 16);
-      p.mood += (raise - p.mood) * Math.min(1, dt * 10);
+      } else if (Math.sin(time * .7 * p.keen + p.phase * 7) > .96) clap = 1;
+      const ease = Math.min(1, dt * 7);
+      p.up += (up - p.up) * Math.min(1, dt * 18);
+      p.raise += (raise - p.raise) * ease;
+      p.lean += (lean - p.lean) * ease;
+      p.clap += (clap - p.clap) * ease;
+      ({ up, lean } = p);
+      const beat = .5 + .5 * Math.sin(time * 15 + p.phase);
       base.position.set(p.x, p.y + up, p.z);
       base.rotation.set(0, p.ry, 0);
       base.scale.setScalar(p.size);
@@ -114,14 +122,15 @@ function audience(seats) {
       for (const side of [-1, 1]) {
         const j = i * 2 + (side > 0 ? 1 : 0);
         place(eyes, j, side * .09, .88 - lean * .28, lean * .45 + .235);
-        const swing = side * (.35 + p.mood * 2.4);                     // 0 hangs down, up to straight overhead
-        if (clap > 0 && p.mood < .2) place(arms, j, side * (.1 + clap * .1), .46, .26, -1.3, side * .5);
-        else place(arms, j, side * (.3 + p.mood * .02), .42 + p.mood * .42, lean * .2, 0, swing);
+        // one continuous blend: hanging, raised overhead, or clapping in front
+        const c = p.clap * (1 - p.raise), mix = (a, b) => a + (b - a) * c;
+        place(arms, j, mix(side * (.3 + p.raise * .02), side * (.1 + beat * .1)), mix(.42 + p.raise * .42, .46), mix(lean * .2, .26),
+          mix(0, -1.3), mix(side * (.35 + p.raise * 2.4), side * .5));
       }
     });
     for (const mesh of [body, head, hair, eyes, arms]) mesh.instanceMatrix.needsUpdate = true;
   }
-  function react(name, seconds = 2.2) { kind = name; until = time + seconds; }
+  function react(name, seconds = 2.2) { if (name !== kind) changed = time; kind = name; until = time + seconds; }
   update(0);
   return { group, update, react };
 }
@@ -133,7 +142,7 @@ function stand(width, rows, accent) {
   const put = (w, h, d, mat, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); b.position.set(x, y, z); b.receiveShadow = true; group.add(b); return b; };
   for (let r = 0; r < rows; r++) {
     const h = .55 + r * .55, z = -r * .95;
-    put(width, h, .95, r % 2 ? concrete : std('#ded6f2'), 0, h / 2, z);
+    put(width, h, .95, r % 2 ? concrete : std('#ded6f2'), 0, h / 2, z).userData.surface = 'court';
     for (let x = -width / 2 + .55; x <= width / 2 - .5; x += .78) if (Math.random() > .08) seats.push({ x: x + rnd(-.08, .08), y: h - .08, z: z - .05 });
   }
   put(width, .75, .16, trim, 0, .38, .56);                    // front barrier
@@ -142,7 +151,16 @@ function stand(width, rows, accent) {
   return { group, seats };
 }
 
+// flying games bring their own world: only the sky, which travels with the camera
+function openSky() {
+  const root = new THREE.Group(), dome = sky(SKY.day);
+  root.add(dome);
+  return { root, night: false, colors: SKY.day, fog: [130, 330], react() {}, update(dt, camera) { dome.position.copy(camera.position); } };
+}
+
 export function createScenery(game, stage) {
+  if (game === 'planes') return openSky();
+  const sea = game === 'sumo';
   const { x, back } = ARENA[game] ?? ARENA.lobby;
   const ground = stage.ground ?? 0, theme = THEME[game] ?? 'day', colors = SKY[theme], night = theme === 'night';
   const root = new THREE.Group(), lamps = [], flashes = [], sparks = [], motes = [];
@@ -151,7 +169,8 @@ export function createScenery(game, stage) {
   land.rotation.x = -Math.PI / 2;
   land.position.y = ground - .12;
   land.receiveShadow = true;
-  root.add(land);
+  land.userData.surface = game === 'conquest' ? null : 'grass';
+  root.add(sea ? water({ size: 260, y: ground, wave: .22 }) : land);
 
   // three stands round the back and sides, open towards the camera
   const seats = [], wide = x * 2 + 1;
@@ -208,12 +227,12 @@ export function createScenery(game, stage) {
     root.add(m);
   }
   for (const [i, sx] of [-1, 1].entries()) for (let j = 0; j < 3; j++) root.add(prop(`props/flag_${['red', 'blue', 'yellow', 'green'][(i * 2 + j) % 4]}`, { at: [sx * (x - .2 - j * 2.6), ground + .8, back - .3], h: 1.7, shadow: false }));
-  const screen = label('🏆 SOFÁ PARTY 🏆', { size: 1.3, width: 6, bg: '#2f2957', color: '#ffe08a' });
+  const screen = label('🏆 WEPARTY 🏆', { size: 1.3, width: 6, bg: '#2f2957', color: '#ffe08a' });
   screen.position.set(0, ground + 4.6, back - 4.6);
   root.add(screen);
 
   // rocks, bushes, barrels and crates round the edges of the pitch
-  for (const sx of [-1, 1]) {
+  for (const sx of sea ? [] : [-1, 1]) {
     for (let i = 0; i < 6; i++) {
       const at = [sx * (x + rnd(-.1, 1)), ground, rnd(1, 9)];
       root.add(prop(`nature/rock_single_${any(['A', 'B', 'C', 'D', 'E'])}`, { at, ry: rnd(0, 6), w: rnd(.5, 1.2) }));
@@ -231,7 +250,7 @@ export function createScenery(game, stage) {
   const trees = night ? ['night/tree_pine_orange_large', 'night/tree_pine_yellow_medium', 'night/tree_dead_large'] : ['nature/tree_single_A', 'nature/tree_single_B', 'nature/trees_A_large', 'nature/trees_B_medium'];
   for (let i = 0; i < 90; i++) {
     const px = rnd(-48, 48), pz = rnd(-48, 12);
-    if (Math.abs(px) < x + 8 && pz > back - 8) continue;
+    if (sea || (Math.abs(px) < x + 8 && pz > back - 8)) continue;
     const name = any(trees);
     root.add(prop(name, { at: [px, ground - .1, pz], ry: rnd(0, 6), h: name.includes('trees_') ? rnd(2.6, 4) : rnd(3, 5.5), shadow: false }));
   }

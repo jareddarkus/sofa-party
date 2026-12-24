@@ -5,7 +5,7 @@ export function unlock() {
   ac ??= new (window.AudioContext || window.webkitAudioContext)();
   if (ac.state === 'suspended') ac.resume();
   if (!master) {
-    master = ac.createGain(); master.gain.value = .6; master.connect(ac.destination);
+    master = ac.createGain(); master.gain.value = .75 * sfxLevel; master.connect(ac.destination);
     soft = ac.createBiquadFilter(); soft.type = 'lowpass'; soft.frequency.value = 1900; soft.connect(master);   // nothing shrill
     crowdGain = ac.createGain(); crowdGain.gain.value = .55; crowdGain.connect(master);
     loadSamples();
@@ -50,6 +50,15 @@ const SFX = {
 };
 export function sfx(name) { if (ac && ac.state === 'running' && !muted) SFX[name]?.(); }
 
+// volumes from the settings panel, 0 to 10
+let musicLevel = .7, sfxLevel = .8;
+export function levels(musicSteps, sfxSteps) {
+  musicLevel = musicSteps / 10;
+  sfxLevel = sfxSteps / 10;
+  if (master) master.gain.value = .75 * sfxLevel;
+  if (player) { clearInterval(player.fading); player.volume = VOLUME * musicLevel; }
+}
+
 // ---- the audience ----
 const CROWD = ['applause', 'applause-light', 'cheer', 'cheer-big', 'ooh', 'aww', 'laugh', 'ambience'];
 async function loadSamples() {
@@ -87,7 +96,7 @@ const LISTS = {
   game: ['life-of-riley', 'happy-alley', 'cheery-monday', 'beachfront-celebration', 'pinball-spring', 'happy-bee'],
   calm: ['bossa-antigua', 'easy-lemon', 'investigations'],
 };
-const VOLUME = .28;
+const VOLUME = .4;
 let wanted = null, playing = null, player = null;
 const queue = {};
 function nextSong(mood) {
@@ -113,7 +122,7 @@ function start(mood) {
   const el = new Audio(`assets/music/${nextSong(mood)}.mp3`);
   el.volume = 0;
   el.onended = () => { if (player === el) { player = null; start(mood); } };
-  el.play().then(() => { if (player === el) fade(el, VOLUME); }).catch(() => { if (player === el) player = null; drop(el); });
+  el.play().then(() => { if (player === el) fade(el, VOLUME * musicLevel); }).catch(() => { if (player === el) player = null; drop(el); });
   player = el;
 }
 export function music(name) {

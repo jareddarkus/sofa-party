@@ -5,6 +5,40 @@ import { clamp, teams, chip, nameTag } from './common.js';
 const W = 12, D = 7.5, GOAL = 3.2, BR = 1.5, PR = .7, TIME = 180, TARGET = 5;
 const COLORS = ['#ef6f6c', '#4f8fe0'];
 
+// A real football: 12 black pentagons, 20 white hexagons and the stitched seams between them.
+const PHI = (1 + Math.sqrt(5)) / 2;
+const round = ([a, b, c]) => [[a, b, c], [b, c, a], [c, a, b]];
+const signs = (x, y, z) => [...new Set([-1, 1].flatMap(i => [-1, 1].flatMap(j => [-1, 1].map(k => `${x * i || 0},${y * j || 0},${z * k || 0}`))))].map(s => s.split(',').map(Number));
+const PENTAGONS = signs(0, 1, PHI).flatMap(round);
+const HEXAGONS = [...signs(1, 1, 1), ...signs(0, PHI, 1 / PHI).flatMap(round)];
+// each patch is a face of the real solid: its direction and how far it sits from the centre
+const patches = (list, depth) => list.map(v => { const n = Math.hypot(...v) * depth; return `look(d, vec3(${v.map(c => (c / n).toFixed(6)).join(', ')}), `; });
+
+function leather(radius) {
+  const material = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: .38 });
+  material.onBeforeCompile = shader => {
+    shader.vertexShader = 'varying vec3 hide;\n' + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  hide = position;');
+    shader.fragmentShader = `varying vec3 hide;
+float first, second, black;
+void look(vec3 d, vec3 n, float dark) {
+  float s = dot(d, n);
+  if (s > first) { second = first; first = s; black = dark; } else second = max(second, s);
+}
+` + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  vec3 d = normalize(hide);
+  first = second = -9.; black = 0.;
+  ${patches(PENTAGONS, 2.3274).map(p => p + '1.);').join('\n  ')}
+  ${patches(HEXAGONS, 2.2673).map(p => p + '0.);').join('\n  ')}
+  float gap = first - second;
+  vec3 skin = mix(vec3(.93, .92, .9), vec3(.012, .012, .016), black);
+  diffuseColor.rgb = mix(vec3(.07), skin, smoothstep(.0022, .0062, gap)) * mix(.86, 1., smoothstep(.006, .04, gap));`);
+  };
+  material.customProgramCacheKey = () => 'football';
+  const skin = new THREE.Mesh(new THREE.SphereGeometry(radius, 48, 32), material);
+  skin.castShadow = true;
+  return skin;
+}
+
 export default {
   create(ctx) {
     const t = teams(ctx);
@@ -19,8 +53,7 @@ export default {
       ctx.stage.add(box(.25, .25, GOAL * 2, COLORS[side], x, 3.4, 0), box(.1, 3.4, GOAL * 2, '#dfe8ee', x * 1.14, 1.7, 0, { transparent: true, opacity: .35 }));
     }
     const ball = new THREE.Group();
-    ball.add(mesh(new THREE.IcosahedronGeometry(BR, 3), '#fffaf0'));
-    for (const v of [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]]) ball.add(mesh(new THREE.SphereGeometry(.45, 12, 8), '#4a3428', ...v.map(n => n * (BR - .38))));
+    ball.add(leather(BR));
     ctx.stage.add(ball);
     ctx.stage.camera([0, 22, 17], [0, 0, .6], true);
 

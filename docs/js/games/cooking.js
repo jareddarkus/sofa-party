@@ -216,6 +216,14 @@ export default {
           if (show) s.gauge.scale.x = Math.min(1, s.progress);
           if (show && s.kind === 'stove') s.gauge.material = s.gauge.material.clone(), s.gauge.material.color.set(s.progress > 1.8 ? '#ef6f6c' : s.progress > 1 ? '#4fb286' : '#f7d154');
         }
+        // chefs are solid: two of them never share a spot
+        for (const a of chefs) for (const b of chefs) {
+          const dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz);
+          if (a === b || d >= .8) continue;
+          const push = (.8 - d) / 2, nx = d > .001 ? dx / d : 1, nz = d > .001 ? dz / d : 0;
+          a.x = clamp(a.x + nx * push, -W + .8, W - .8); a.z = clamp(a.z + nz * push, -D + .85, D - .85);
+          b.x = clamp(b.x - nx * push, -W + .8, W - .8); b.z = clamp(b.z - nz * push, -D + .85, D - .85);
+        }
         for (const c of chefs) {
           const [ix, iz] = c.input, speed = 5;
           const moving = Math.hypot(ix, iz) > .15;

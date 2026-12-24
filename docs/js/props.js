@@ -7,7 +7,7 @@ let loader;
 function load(name) {
   if (!cache.has(name)) cache.set(name, (async () => {
     loader ??= new (await import('../vendor/addons/loaders/GLTFLoader.js')).GLTFLoader();
-    const { scene } = await loader.loadAsync(new URL(`../assets/props/${name}.gltf`, import.meta.url).href);
+    const { scene } = await loader.loadAsync(new URL(`../assets/props/${name}${name.endsWith('.glb') ? '' : '.gltf'}`, import.meta.url).href);
     scene.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
     const box = new THREE.Box3().setFromObject(scene);
     return { scene, size: box.getSize(new THREE.Vector3()), low: box.min.y };

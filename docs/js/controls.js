@@ -38,7 +38,7 @@ export function renderView(main, v, io) {
   else if (v.k === 'howto') howto(main, v, io);
   else if (v.k === 'home') home(main, v, io);
   else if (v.k === 'results') {
-    set(v.leader ? '<div class="opts"><button class="primary" data-a="again">🔁 Otra vez</button><button data-a="menu">🎮 Otro juego</button><button data-a="lobby">🏠 Sala</button></div>' : '<p>Mira la tele.</p>');
+    set(v.leader ? `<div class="opts">${v.last ? '<button class="primary" data-a="newmatch">🔄 Partida nueva</button>' : '<button class="primary" data-a="menu">➡️ Siguiente juego</button><button data-a="again">🔁 Repetir juego</button>'}<button data-a="lobby">🏠 Sala</button></div>` : '<p>Mira la tele.</p>');
     main.querySelectorAll('[data-a]').forEach(b => b.onclick = () => io.act(b.dataset.a));
     pointerBar(main, io, v.leader);
   } else if (v.k === 'buttons' || v.k === 'cards') {
@@ -50,7 +50,7 @@ export function renderView(main, v, io) {
     });
   } else if (v.k === 'grid') {
     set(`<div class="grid ${v.tight ? 'tight' : ''}" style="grid-template-columns:repeat(${v.cols},1fr)">${v.cells.map((c, i) =>
-      `<button data-i="${i}" class="${c.sel ? 'sel' : ''} ${c.hint ? 'hint' : ''}" style="${c.bg ? `background:${c.bg};` : ''}${c.fg ? `color:${c.fg};` : ''}" ${c.on ? '' : 'disabled'}>${esc(c.t)}</button>`).join('')}</div>`);
+      `<button data-i="${i}" class="${c.sel ? 'sel' : ''} ${c.hint ? 'hint' : ''}" style="${c.bg ? `background:${c.bg};` : ''}${c.fg ? `color:${c.fg};` : ''}" ${c.on ? '' : 'disabled'}>${c.disc ? `<i class="disc" style="background:${c.disc[0]};color:${c.disc[2]}">${esc(c.t)}</i>` : esc(c.t)}</button>`).join('')}</div>`);
     main.querySelectorAll('[data-i]').forEach(b => b.onclick = () => io.send({ cell: +b.dataset.i }));
   } else if (v.k === 'map') {
     const hex = (x, y) => Array.from({ length: 6 }, (_, i) => `${(x + 11 * Math.cos(Math.PI / 3 * i + Math.PI / 6)).toFixed(1)},${(y + 11 * Math.sin(Math.PI / 3 * i + Math.PI / 6)).toFixed(1)}`).join(' ');

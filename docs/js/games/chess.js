@@ -1,11 +1,46 @@
-import { box, cyl, ball, lathe, THREE } from '../stage.js';
+import { box, cyl, ball, lathe, mesh, THREE } from '../stage.js';
 import * as C from '../rules/chess.js';
 import { teams, sideActors, table, chip, nameTag } from './common.js';
 
 const GLYPH = { K: '♚', Q: '♛', R: '♜', B: '♝', N: '♞', P: '♟' };
 const PIECE_COLOR = { w: '#f7efdc', b: '#4b4456' };
 const BASE = [[0, 0], [.34, 0], [.34, .08], [.26, .14]];
-function piece(code) {
+// the flat version: a round counter with the piece drawn on top in the opposite colour
+const faces = new Map();
+function face(type, ink) {
+  if (!globalThis.document) return null;
+  const key = type + ink;
+  if (!faces.has(key)) {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 256;
+    const g = canvas.getContext('2d');
+    g.fillStyle = ink; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '200px "Segoe UI Symbol", "Noto Sans Symbols2", serif';
+    g.fillText(GLYPH[type] + '\uFE0E', 128, 138);
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.colorSpace = THREE.SRGBColorSpace;
+    faces.set(key, new THREE.MeshBasicMaterial({ map: texture, transparent: true, depthWrite: false, toneMapped: false }));
+  }
+  return faces.get(key);
+}
+const DISC = { w: ['#fbf8f0', '#d9d2c2', '#17141c'], b: ['#201c28', '#3d3650', '#ffffff'] };
+function disc(code) {
+  const [color, rim, ink] = DISC[code[0]], g = new THREE.Group();
+  g.add(cyl(.43, .45, .16, color, 0, .09, 0, 40));
+  const ring = mesh(new THREE.TorusGeometry(.4, .03, 8, 40), rim, 0, .17, 0);
+  ring.rotation.x = -Math.PI / 2;
+  g.add(ring);
+  const material = face(code[1], ink);
+  if (material) {
+    const top = new THREE.Mesh(new THREE.PlaneGeometry(.74, .74), material);
+    top.rotation.x = -Math.PI / 2;
+    top.position.y = .175;
+    g.add(top);
+  }
+  return g;
+}
+
+function piece3d(code) {
   const color = PIECE_COLOR[code[0]], g = new THREE.Group(), type = code[1];
   const body = top => g.add(lathe([...BASE, ...top], color));
   const add = (m) => g.add(m);
@@ -27,6 +62,7 @@ function piece(code) {
 export default {
   create(ctx) {
     const t = teams(ctx);
+    const piece = ctx.options.chess3d ? piece3d : disc;
     let game = C.newGame(), selected = null, locked = false, plies = 0;
     const moving = [];
     table(ctx, 9.6, 9.6, '#8a6440');
@@ -58,7 +94,7 @@ export default {
         const mine = p.id === mover.id && !locked, flip = t.of(p.id) === 1;
         const cells = Array.from({ length: 64 }, (_, k) => {
           const i = flip ? 63 - k : k, code = game.board[i];
-          return { t: code ? GLYPH[code[1]] : targets.includes(i) && mine ? '•' : '', fg: code ? (code[0] === 'w' ? '#fff' : '#222') : '#2a7a4f',
+          return { disc: code && !ctx.options.chess3d ? DISC[code[0]] : null, t: code ? GLYPH[code[1]] + '\uFE0E' : targets.includes(i) && mine ? '•' : '', fg: code ? (code[0] === 'w' ? '#fff' : '#222') : '#2a7a4f',
             bg: ((i >> 3) + i) % 2 ? '#8fb573' : '#e9dcb8', sel: mine && i === selected, hint: mine && targets.includes(i),
             on: mine && (targets.includes(i) || moves.some(m => m.from === i)) };
         });

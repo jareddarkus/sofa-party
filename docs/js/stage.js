@@ -41,6 +41,9 @@ export function label(text, { size = 1, color = '#4a3428', bg = null, width = 4 
   return plane;
 }
 
+// the poses that give way to walking when the character is on the move
+const LEGS = ['Idle', 'Walking_A', 'Running_A'];
+
 export class Actor {
   constructor(player, avatar) {
     this.player = player;
@@ -51,16 +54,41 @@ export class Actor {
     this.speed = 3;
     this.idle = 'Idle';
     this.busy = 0;
+    this.pose = 'Idle';
   }
-  place(x, y, z, ry = 0) { this.group.position.set(x, y, z); this.group.rotation.y = ry; this.target = null; return this; }
+  // Legs follow the ground: whoever is moving walks or runs at that speed, and turns smoothly.
+  move(dt) {
+    const p = this.group.position, yaw = this.group.rotation.y;
+    const last = this.last ??= { x: p.x, z: p.z, yaw, speed: 0 };
+    let speed = dt > 0 ? Math.hypot(p.x - last.x, p.z - last.z) / dt : 0;
+    if (speed > 16) speed = 0;                                   // put somewhere else, not walked
+    last.x = p.x; last.z = p.z;
+    last.speed += (speed - last.speed) * Math.min(1, dt * 12);
+    const turn = Math.atan2(Math.sin(yaw - last.yaw), Math.cos(yaw - last.yaw));
+    last.yaw += turn * Math.min(1, dt * 11);
+    if (!this.avatar) return;
+    this.avatar.group.rotation.y = last.yaw - yaw;
+    const free = this.busy <= 0 && LEGS.includes(this.pose);
+    this.avatar.group.rotation.x = free ? Math.min(.14, last.speed * .022) : 0;      // lean into the run
+    if (!free) return;
+    const v = last.speed, was = this.gait ?? 'Idle';
+    // a little slack either side, so the gait never flickers
+    const gait = v > (was === 'Running_A' ? 2.6 : 3.2) ? 'Running_A' : v > (was === 'Idle' ? .6 : .3) ? 'Walking_A' : 'Idle';
+    this.gait = gait;
+    this.avatar.play(gait, false, .25);
+    if (gait !== 'Idle') this.avatar.pace(Math.max(.7, Math.min(1.7, v / (gait === 'Running_A' ? 4.6 : 2))));
+  }
+  place(x, y, z, ry = 0) {
+    this.last = null; this.group.position.set(x, y, z); this.group.rotation.y = ry; this.target = null; return this; }
   face(x, z) { this.group.rotation.y = Math.atan2(x - this.group.position.x, z - this.group.position.z); return this; }
   walkTo(x, z, speed = 3, done) {
+    this.walking = 0;
     this.target = { x, z, done };
     this.speed = speed;
-    this.avatar?.play(speed > 3.5 ? 'Running_A' : 'Walking_A');
+    this.pose = 'Idle';
     return this;
   }
-  play(name, once = false, seconds = 0) { this.avatar?.play(name, once); this.busy = seconds; return this; }
+  play(name, once = false, seconds = 0) { this.pose = name; this.gait = null; this.avatar?.play(name, once); this.busy = seconds; return this; }
   update(dt) {
     if (this.target) {
       const p = this.group.position, dx = this.target.x - p.x, dz = this.target.z - p.z, d = Math.hypot(dx, dz), step = this.speed * dt;
@@ -68,10 +96,11 @@ export class Actor {
         p.x = this.target.x; p.z = this.target.z;
         const done = this.target.done;
         this.target = null;
+        this.pose = this.idle;
         this.avatar?.play(this.idle);
         done?.();
       } else { p.x += dx / d * step; p.z += dz / d * step; this.group.rotation.y = Math.atan2(dx, dz); }
-    } else if (this.busy > 0 && (this.busy -= dt) <= 0) this.avatar?.play(this.idle);
+    } else if (this.busy > 0 && (this.busy -= dt) <= 0) { this.pose = this.idle; this.gait = null; this.avatar?.play(this.idle); }
     this.avatar?.update(dt);
   }
 }
@@ -81,6 +110,7 @@ export class Stage {
     this.makeAvatar = makeAvatar;
     this.root = new THREE.Group();
     this.actors = [];
+    this.faces = [];
     this.eye = new THREE.Vector3(0, 8, 14);
     this.look = new THREE.Vector3(0, 1, 0);
     this.sky = '#b2def4';
@@ -101,13 +131,35 @@ export class Stage {
     this.ground = Math.min(this.ground ?? y, y);
     return this.add(m);
   }
-  update(dt) { for (const a of this.actors) a.update(dt); }
+  update(dt) {
+    for (const a of this.actors) a.update(dt);
+    this.separate(dt);
+    for (const a of this.actors) if (a.group.parent === this.root) a.move(dt);
+  }
+  // nobody walks through anybody: each character is an upright pill, and walkers step round
+  separate(dt) {
+    for (const a of this.actors) {
+      if (!a.target || a.group.parent !== this.root) continue;
+      if ((a.walking = (a.walking ?? 0) + dt) > 4) continue;       // never stuck for ever
+      const p = a.group.position;
+      for (const b of this.actors) {
+        if (b === a || b.group.parent !== this.root) continue;
+        const q = b.group.position, dx = p.x - q.x, dz = p.z - q.z, d = Math.hypot(dx, dz);
+        const room = .5 * (a.group.scale.x + b.group.scale.x);
+        if (d >= room || Math.abs(p.y - q.y) > 1) continue;
+        const nx = d > .001 ? dx / d : 1, nz = d > .001 ? dz / d : 0, push = room - d;
+        p.x += (nx - nz * .8) * push;                              // away, and a little to one side
+        p.z += (nz + nx * .8) * push;
+      }
+    }
+  }
   // name tags always face the screen, however the character turns
-  billboard(camera) { for (const a of this.actors) if (a.tag) a.tag.quaternion.copy(a.group.quaternion).invert().multiply(camera.quaternion); }
+  billboard(camera) { for (const f of this.faces) f.quaternion.copy(camera.quaternion); for (const a of this.actors) if (a.tag) a.tag.quaternion.copy(a.group.quaternion).invert().multiply(camera.quaternion); }
   clear() {
     this.root.clear();
     this.actors = [];
     this.ground = null;
+    this.faces = [];
     this.sky = '#b2def4';
   }
 }

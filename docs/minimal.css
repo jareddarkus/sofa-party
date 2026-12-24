@@ -119,3 +119,23 @@ button.big{font-size:18px;padding:1em;border-radius:16px}
 .swordpad #center:active{transform:translate(-50%,-50%) scale(.96)}
 .swordpad .blade{width:min(34vw,140px);aspect-ratio:1;border-radius:50%;background:#1d1f27;position:relative;touch-action:none;margin-top:auto}
 .swordpad .blade i{position:absolute;left:calc(50% - 4px);bottom:50%;width:8px;height:44%;border-radius:4px;background:#fff;transform-origin:50% 100%}
+
+#how .steps.four{grid-template-columns:repeat(4,1fr)}
+.steps.four small{font-weight:600;opacity:.65;font-size:.82em}
+
+/* volleyball: what to do, in big */
+.volleypad{position:fixed;inset:0;z-index:5;background:#111216;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:14px;padding:calc(env(safe-area-inset-top) + 56px) 20px calc(env(safe-area-inset-bottom) + 24px);text-align:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.volleypad h2{margin:0;font-size:40px}
+.volleypad p{margin:0;font-size:19px;opacity:.8;min-height:2.4em}
+.volleypad .cue{width:min(72vw,280px);aspect-ratio:1;border-radius:50%;background:#23252e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;touch-action:none;transition:background .15s,transform .1s}
+.volleypad .cue b{font-size:130px;line-height:1}
+.volleypad .cue span{font-size:17px;font-weight:700;opacity:.85}
+.volleypad[data-cue=up] .cue{background:#2fae66}
+.volleypad[data-cue=down] .cue{background:#e2483d}
+.volleypad[data-cue=block] .cue{background:#2f6fe4}
+.volleypad .cue.hit{transform:scale(.93)}
+.volleypad button{width:100%;max-width:340px;min-height:56px;font-size:19px;background:#fff;color:#17181c}
+/* low and small, so the court stays clear */
+#hud .volley-cue{position:absolute;left:50%;bottom:1.5vh;transform:translateX(-50%);width:max-content;max-width:90vw;padding:.45em 1.2em;font-size:1.35em;font-weight:800;text-align:center}
+#hud .volley-cue small{font-weight:600;opacity:.7}
+#hud .volley-cue em{font-style:normal;color:#2f9e5b}

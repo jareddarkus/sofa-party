@@ -2,10 +2,9 @@
 import { fillLogos } from './logo.js';
 import { Stage, THREE } from './stage.js';
 import { createAvatar, randomLook, preset, PEOPLE, jobs as people } from './avatar.js';
-import { load as loadProp } from './props.js';
-import { FILES, PROPS } from './manifest.js';
+import { settled } from './props.js';
 import { useTabler, watchIcons } from './icons.js';
-import { run, file, progress, finish as loaded } from './loading.js';
+import { run, progress, finish as loaded } from './loading.js';
 import { stepsHTML, LOCK_MS } from './howto.js';
 import { createCursors } from './cursors.js';
 import { createMatch } from './engine.js';
@@ -298,19 +297,12 @@ function show(name) {
   refresh();
 }
 
-// behind the title: a few bots having a kick-about, in silence, until the party starts
+// behind the title: just the stadium. No game is fetched until somebody picks one.
 let demo = null;
-async function startDemo() {
+function startDemo() {
   if (!$('#splash')) return;
-  const game = await loadGame('football');
-  if (!$('#splash')) return;
-  demo?.dispose();
-  stage.clear();
-  lobbyActors = new Map();
   document.body.classList.add('demo');
-  const bots = ['Pepa', 'Lolo', 'Curro', 'Tina', 'Rufo', 'Nina'].map((name, i) => ({ id: `demo${i}`, name, look: preset(PEOPLE[i]), color: PLAYER_COLORS[i], bot: true, connected: true }));
-  demo = createMatch(game, bots, { ...env, sendView() {}, buzz() {}, hud() {}, banner() {}, sound() {}, onEnd: () => setTimeout(startDemo, 2000) });
-  dress('football');
+  demo = { tick() {}, dispose() {} };
 }
 function endDemo() {
   if (!demo) return;
@@ -629,12 +621,11 @@ watch();
 watchIcons();
 useTabler(settings.tabler);
 audio.choose(settings.song);
-// everything is fetched and built behind the loading screen, then the first picture is warmed up
+// only what the first screen shows: the characters and the stadium. Each game fetches its own things when it is played.
 async function boot() {
-  await run(people(), 0, .45, 4);
-  await run(PROPS.map(name => () => loadProp(name)), .45, .65);
-  await run(FILES.map(file), .65, .85);
-  await run([startDemo, () => new Promise(r => setTimeout(r, 900)), () => renderer.compileAsync(scene, camera), () => new Promise(r => setTimeout(r, 900))], .85, 1, 1);
+  await run(people(), 0, .7, 4);
+  await run([settled], .7, .85, 1);
+  await run([startDemo, () => renderer.compileAsync(scene, camera), () => new Promise(r => setTimeout(r, 600))], .85, 1, 1);
   loaded();
 }
 if (params.has('fast')) { loaded(); startDemo(); }

@@ -15,6 +15,9 @@ export function load(name) {
   return cache.get(name);
 }
 
+// resolves once everything asked for so far has arrived
+export const settled = () => Promise.allSettled([...cache.values()]);
+
 // prop('nature/rock_single_A', { at: [x, y, z], w: 1.2 }) stands on y, scaled to that width (or height h)
 export function prop(name, { at = [0, 0, 0], ry = 0, w, h, shadow = true } = {}) {
   const holder = new THREE.Group();

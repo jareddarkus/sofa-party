@@ -36,7 +36,18 @@ const GESTURES = {
   swing: `<g class="swing">${phone('<circle cx="80" cy="60" r="12" fill="#4fb286"/>')}</g>` + arrow('M34 36c-14 16-14 32 0 48M126 36c14 16 14 32 0 48'),
 };
 
+// Volleyball has more than one gesture, so each gets its own card.
+const move = (path, color, extra = '') => `<svg viewBox="0 0 160 120">${phone(`<path d="${path}" fill="none" stroke="${color}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>${extra}`)}</svg>`;
+const VOLLEY = [
+  [move('M80 88V40M64 56l16-16 16 16', '#2fae66'), 'Golpe hacia ARRIBA', 'Saca, recibe y coloca'],
+  [move('M80 36v48M64 68l16 16 16-16', '#e2483d'), 'Latigazo hacia ABAJO', 'Remata. Hacia arriba, dejada'],
+  [move('M80 92V46M66 58l14-14 14 14', '#2f6fe4', '<path d="M62 30h36" stroke="#2f6fe4" stroke-width="7" stroke-linecap="round"/>'), 'Súbelo cuando rematen', 'Bloquea, inclinado a su lado'],
+  ['<svg viewBox="0 0 160 120"><circle cx="80" cy="60" r="46" fill="none" stroke="#2f6fe4" stroke-width="7"><animate attributeName="r" values="52;22;52" dur="1.6s" repeatCount="indefinite"/></circle><circle cx="80" cy="60" r="22" fill="none" stroke="#4a3428" stroke-width="3"/></svg>', 'Cuando el aro se cierre', 'Acaba apuntando a izquierda o derecha'],
+];
+
 export function stepsHTML(id) {
+  if (id === 'volleyball') return `<ol class="steps four">${VOLLEY.map(([picture, first, then], i) => `<li style="--i:${i}"><div>${picture}<em>${i + 1}</em></div><span>${first}</span><small>${then}</small></li>`).join('')}</ol>
+    <p><b>Tu personaje corre solo. La flecha sobre su cabeza dice qué gesto toca.</b></p>`;
   const [gesture, first, second, goal, third] = STEPS[id];
   const photo = new URL(`../assets/how/${id}.jpg`, import.meta.url).href;
   const pictures = [

@@ -101,6 +101,8 @@ export class Stage {
     return this.add(m);
   }
   update(dt) { for (const a of this.actors) a.update(dt); }
+  // name tags always face the screen, however the character turns
+  billboard(camera) { for (const a of this.actors) if (a.tag) a.tag.quaternion.copy(a.group.quaternion).invert().multiply(camera.quaternion); }
   clear() {
     this.root.clear();
     this.actors = [];

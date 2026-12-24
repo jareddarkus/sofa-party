@@ -39,6 +39,7 @@ export function nameTag(ctx, actor, height = 3) {
   const tag = label(actor.player.name, { size: .36, bg: actor.player.color, color: '#fff', width: 4 });
   tag.position.y = height;
   actor.group.add(tag);
+  actor.tag = tag;
   return tag;
 }
 

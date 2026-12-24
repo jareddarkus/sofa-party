@@ -113,7 +113,7 @@ function connect() {
       if (d.me) { color = d.me.color; header(); if (!lastView) screen(`<h1>¡Dentro, ${esc(me.name)}!</h1><p>Mira la tele.</p>`); }
       if (d.full) screen('<h2>La sala está llena</h2>');
       if (d.view) show(d.view);
-      if (d.buzz) navigator.vibrate?.(120);
+      if (d.buzz && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(120);
       if (d.result && user) api('save', { result: d.result }).catch(() => {});
     },
   });

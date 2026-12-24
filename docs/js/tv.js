@@ -207,6 +207,7 @@ async function startGame(id) {
   const game = await loadGame(id);
   if (screen !== 'playing') return;
   // make sure there are enough players, and no more than the game allows
+  players = players.filter(p => !p.auto);     // stand-ins added for the previous game leave
   while (players.filter(p => p.connected || p.bot).length < info.min) addBot(true);
   const active = players.filter(p => p.connected || p.bot);
   const seats = [...active.filter(p => !p.bot), ...active.filter(p => p.bot)].slice(0, info.max);
@@ -257,7 +258,7 @@ function finish({ winners, scores, title }) {
 function addBot(quiet) {
   if (players.length >= 8) return;
   const n = ++botCount;
-  players.push({ id: `bot${n}${Math.random().toString(36).slice(2, 5)}`, name: ['Pepa', 'Lolo', 'Curro', 'Tina', 'Rufo', 'Nina', 'Paco'][(n - 1) % 7] + ' 🤖', look: randomLook(), color: freeColor(), bot: true, connected: true });
+  players.push({ id: `bot${n}${Math.random().toString(36).slice(2, 5)}`, name: ['Pepa', 'Lolo', 'Curro', 'Tina', 'Rufo', 'Nina', 'Paco'][(n - 1) % 7] + ' 🤖', look: randomLook(), color: freeColor(), bot: true, auto: !!quiet, connected: true });
   if (!quiet) { audio.sfx('pop'); refresh(); }
 }
 
@@ -322,6 +323,7 @@ function step(dt) {
   look.lerp(stage.look, k);
   camera.position.copy(eye);
   camera.lookAt(look);
+  stage.billboard(camera);
 }
 renderer.setAnimationLoop(frame);
 

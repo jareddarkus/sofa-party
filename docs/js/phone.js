@@ -3,7 +3,9 @@ import { logoSVG } from './logo.js';
 import { joinRoom } from './net.js';
 import { api } from './api.js';
 import { wardrobe } from './wardrobe.js';
-import { randomLook, jobs as people } from './avatar.js';
+import { preset, PEOPLE, jobs as people } from './avatar.js';
+import { prefs } from './gamepad.js';
+import { askMotion } from './motion.js';
 import { run, finish } from './loading.js';
 import { useTabler, watchIcons } from './icons.js';
 import { renderView } from './controls.js';
@@ -21,6 +23,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 let me = { name: store.name || '', look: JSON.parse(store.look || 'null') };
 let conn = null, code = (params.get('r') || '').toUpperCase(), color = null;
+let taken = [], picker = null, picking = false;
 let lastView = null, joined = false, editing = false, leader = false;
 
 const screen = (html, centered = true) => {
@@ -32,13 +35,42 @@ const $ = s => main.querySelector(s);
 function header() {
   document.getElementById('who').textContent = me.name && joined ? me.name : 'WeParty!';
   document.body.style.setProperty('--me', color || '#eadfc8');
-  const playing = lastView && !['home', 'results'].includes(lastView.k);
-  document.getElementById('tools').innerHTML = !joined || editing ? '' : (leader && playing ? '<button id="quit">✖ Salir del juego</button> ' : '') + '<button id="edit">👕</button>';
+  document.getElementById('tools').innerHTML = !joined || editing ? '' : '<button data-settings aria-label="Ajustes">⚙</button>';
 }
-document.getElementById('tools').onclick = e => {
-  if (e.target.id === 'edit') edit();
-  else if (e.target.id === 'quit' && confirm(tr('¿Salir de este juego?'))) conn.send({ act: 'back' });
-};
+
+// the phone's own settings: opened from the header, or from the corner of the controller
+function settingsSheet() {
+  const playing = lastView && !['home', 'results'].includes(lastView.k);
+  const sheet = document.createElement('div');
+  sheet.className = 'sheet';
+  const draw = () => {
+    const row = (key, name, off, on) => `<div class="row"><b>${name}</b><span><button data-set="${key}:" aria-pressed="${!prefs[key]}">${off}</button><button data-set="${key}:1" aria-pressed="${prefs[key]}">${on}</button></span></div>`;
+    sheet.innerHTML = `<div class="card"><h2>⚙ Ajustes</h2>
+      ${row('tilt', '🏎️ Volante', 'Palanca', 'Giroscopio')}
+      ${row('buzz', '🔔 Vibración', 'No', 'Sí')}
+      ${playing ? '' : '<button data-do="edit">👕 Cambiar personaje</button>'}
+      ${leader && playing ? '<button class="warn" data-do="quit">✖ Salir del juego</button>' : ''}
+      <button class="primary" data-do="close">Cerrar</button></div>`;
+  };
+  sheet.onclick = async e => {
+    const b = e.target.closest('button');
+    if (!b) return e.target === sheet && sheet.remove();
+    if (b.dataset.set) {
+      const [key, on] = b.dataset.set.split(':');
+      if (key === 'tilt' && on) await askMotion();
+      prefs[key] = !!on;
+      draw();
+      if (lastView?.k === 'stick') { main.dataset.sig = ''; show(lastView); main.querySelector('.gamepad')?.append(sheet); }
+      return;
+    }
+    sheet.remove();
+    if (b.dataset.do === 'edit') edit();
+    else if (b.dataset.do === 'quit' && confirm(tr('¿Salir de este juego?'))) conn.send({ act: 'back' });
+  };
+  draw();
+  (main.querySelector('.gamepad') ?? document.body).append(sheet);
+}
+document.addEventListener('click', e => { if (e.target.closest('[data-settings]')) settingsSheet(); });
 
 function askCode() {
   screen(`<h1 class="logo">${logoSVG()}</h1><h2>Escribe el código de la tele</h2>
@@ -50,31 +82,35 @@ function askCode() {
   };
 }
 
-// only a name: the character last dressed under it comes back with it
+// only a name: the character last picked under it comes back with it
 const known = () => JSON.parse(localStorage.looks || '{}');
 function remember() {
+  if (!me.look) return;
   localStorage.looks = JSON.stringify({ ...known(), [me.name.toLowerCase()]: me.look });
   api('save', me).catch(() => {});
 }
+const mine = look => look && PEOPLE.includes(look.id) ? preset(look.id) : null;
 
 function account() {
   // a page that reloads itself in the middle of the party goes straight back in
-  if (sessionStorage.in === code && me.name && me.look) return connect();
+  if (sessionStorage.in === code && me.name && mine(me.look)) return connect();
   screen(`<h1>¡Hola! 👋</h1>
     <input id="nick" type="search" enterkeyhint="go" maxlength="14" placeholder="Tu apodo" autocomplete="off" autocorrect="off" spellcheck="false" style="text-align:center;font-size:22px;-webkit-appearance:none;appearance:none">
-    <button class="primary" id="in">Entrar</button>`);
+    <button class="primary big" id="in">Entrar</button>`);
   main.className = '';                 // at the top, so the keyboard never covers the button
   $('#nick').value = me.name === 'Jugador' ? '' : me.name;
   const join = async () => {
     const name = $('#nick').value.trim();
     if (!name) return $('#nick').focus();
+    askMotion();                       // first thing, while the tap still counts
     $('#in').disabled = true;
-    const mine = name.toLowerCase() === me.name.toLowerCase() ? me.look : null;
+    const before = name.toLowerCase() === me.name.toLowerCase() ? me.look : null;
     let look = null;
     try { ({ look } = await api('look', { name })); } catch { /* no server: what this phone remembers will do */ }
-    me = { name, look: look ?? known()[name.toLowerCase()] ?? mine };
+    me = { name, look: mine(look) ?? mine(known()[name.toLowerCase()]) ?? mine(before) };
     store.name = me.name;
-    me.look ? connect() : edit();
+    picking = !me.look;
+    connect();
   };
   $('#in').onclick = join;
   $('#nick').onkeydown = e => e.key === 'Enter' && join();
@@ -85,20 +121,22 @@ function edit() {
   header();
   const before = lastView;
   screen('', false);
-  wardrobe(main, { name: me.name, look: me.look ?? randomLook() }, async result => {
-    editing = false;
-    me = { ...result, name: result.name.trim() || me.name };
-    store.name = me.name;
+  lastView = before;
+  picker = wardrobe(main, { id: me.look?.id, taken }, look => {
+    editing = picking = false;
+    picker = null;
+    me.look = look;
     store.look = JSON.stringify(me.look);
     remember();
-    if (!conn) return connect();
     hello();
     header();
-    if (before) show(before); else waiting();
+    if (lastView) show(lastView); else inside();
   });
 }
+const inside = () => screen(`<h1>¡Dentro, ${esc(me.name)}!</h1><p>Mira la tele.</p>`);
 
-const hello = () => conn.send({ hello: me });
+// while still choosing, the television lends you somebody free
+const hello = () => conn.send({ hello: picking ? { name: me.name, look: null } : me });
 const waiting = () => screen('<h2>Conectando con la tele…</h2>');
 
 function show(view) {
@@ -128,7 +166,17 @@ function connect() {
       if (d.hi) hello();
       if (d.me && 'spanish' in d.me && d.me.spanish !== (localStorage.spanish === '1')) { localStorage.spanish = d.me.spanish ? '1' : ''; return location.reload(); }
       if (d.me && 'tabler' in d.me) { localStorage.tabler = d.me.tabler ? '1' : ''; useTabler(d.me.tabler); }
-      if (d.me) { color = d.me.color; leader = d.me.leader; header(); if (!lastView) screen(`<h1>¡Dentro, ${esc(me.name)}!</h1><p>Mira la tele.</p>`); }
+      if (d.me) {
+        color = d.me.color; leader = d.me.leader; taken = d.me.taken ?? [];
+        header();
+        if (picker) picker.update(taken);
+        else if (picking) { me.look = preset(d.me.who); edit(); }
+        else {
+          // somebody got there first with your character
+          if (d.me.who && me.look?.id !== d.me.who) { me.look = preset(d.me.who); store.look = JSON.stringify(me.look); }
+          if (!lastView) inside();
+        }
+      }
       if (d.full) screen('<h2>La sala está llena</h2>');
       if (d.view) show(d.view);
       if (d.buzz && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(120);
@@ -142,6 +190,8 @@ run(people(), 0, 1, 4).finally(() => {
   finish();
   code.length === 4 ? account() : askCode();
 });
+
+document.addEventListener('pointerup', () => askMotion(), { once: true });      // after a reload, the first touch asks
 
 // keep the phone awake while playing
 let lock;

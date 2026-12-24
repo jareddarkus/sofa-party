@@ -3,11 +3,19 @@
 import { THREE } from './stage.js';
 
 const CREASE = Math.cos(THREE.MathUtils.degToRad(62)), BULGE = .7;
-const done = new WeakMap();
+const done = new WeakMap(), puffed = new WeakMap();
 
-export function smooth(geometry) {
+// `around` grows the shape a little about that point: hair must sit clear of the rounded skull
+export function smooth(geometry, around = null) {
   if (!done.has(geometry)) done.set(geometry, tessellate(geometry));
-  return done.get(geometry);
+  const round = done.get(geometry);
+  if (!around) return round;
+  if (!puffed.has(round)) {
+    const bigger = round.clone();
+    bigger.translate(-around.x, -around.y, -around.z).scale(1.07, 1.07, 1.07).translate(around.x, around.y, around.z);
+    puffed.set(round, bigger);
+  }
+  return puffed.get(round);
 }
 
 function tessellate(source) {

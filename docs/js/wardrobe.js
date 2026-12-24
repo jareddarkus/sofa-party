@@ -1,77 +1,63 @@
-// Character picker on the phone: flip through people, tap a skin and a colour, done.
+// Choosing who you are: ten people, arrows left and right. The ones already taken are not offered.
 import * as THREE from '../vendor/three.module.js';
-import { createAvatar, PEOPLE, NAMES, preset, randomLook } from './avatar.js';
-
-const SKINS = ['ffdcc2', 'f5c9a3', 'd99a6c', 'b9784e', '8d5a39', '65402a'];
-const CLOTHES = ['ef6f6c', 'f6a04d', 'f7d154', '8cc66d', '6ab6e8', '8d7bd6', 'ee8fb7', '33333d'];
+import { createAvatar, PEOPLE, about, preset } from './avatar.js';
 
 export function wardrobe(main, start, done) {
-  let look = structuredClone(start.look);
-  if (!PEOPLE.includes(look.head) || !PEOPLE.includes(look.body)) look = randomLook();   // saved by an older version
-  look.colors ??= {};
-  main.innerHTML = `<input id="name" maxlength="14" placeholder="Tu nombre">
+  let taken = new Set(start.taken ?? []);
+  const free = () => PEOPLE.filter(id => !taken.has(id));
+  let id = free().includes(start.id) ? start.id : free()[0];
+  main.innerHTML = `<h2>¿Quién eres?</h2>
     <div id="stage"><button id="prev" class="arrow" aria-label="Anterior">◀</button><canvas id="preview"></canvas><button id="next" class="arrow" aria-label="Siguiente">▶</button></div>
-    <b id="who-is"></b>
-    <div class="dots" id="skins"></div>
-    <div class="dots" id="clothes"></div>
-    <div class="dots"><button id="dice">🎲 Sorpréndeme</button></div>
-    <button class="primary" id="ready">✔ ¡Listo!</button>`;
-  const name = main.querySelector('#name');
-  name.value = start.name;
-  if (start.name) name.style.display = 'none';          // already said on the way in
+    <div id="who-is"><b></b><span></span></div>
+    <div id="pips"></div>
+    <button class="primary big" id="ready">✔ ¡Soy yo!</button>`;
 
   const canvas = main.querySelector('#preview');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(30, 1, .1, 50);
-  camera.position.set(0, 1.7, 6.2);
-  camera.lookAt(0, 1.15, 0);
+  camera.position.set(0, 1.8, 6.4);
+  camera.lookAt(0, 1.25, 0);
   scene.add(new THREE.HemisphereLight(0xffffff, 0xb9a48f, 2.2));
   const sun = new THREE.DirectionalLight(0xfff0dd, 1.8);
   sun.position.set(2, 4, 3);
   scene.add(sun);
-  const avatar = createAvatar(look);
+  const avatar = createAvatar(preset(id));
   scene.add(avatar.group);
 
-  let turn = .3, drag = null, last = performance.now();
+  let turn = 0, drag = null, last = performance.now();
+  // swipe the character to see the next one
   canvas.onpointerdown = e => { drag = e.clientX; canvas.setPointerCapture(e.pointerId); };
-  canvas.onpointermove = e => { if (drag !== null) { turn += (e.clientX - drag) * .012; drag = e.clientX; } };
-  canvas.onpointerup = () => drag = null;
+  canvas.onpointerup = e => { if (drag !== null && Math.abs(e.clientX - drag) > 40) step(e.clientX < drag ? 1 : -1); drag = null; };
   renderer.setAnimationLoop(now => {
     if (!canvas.isConnected) { renderer.setAnimationLoop(null); renderer.dispose(); return; }
     const w = canvas.clientWidth, h = canvas.clientHeight;
     if (canvas.width !== Math.floor(w * renderer.getPixelRatio())) { renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
-    avatar.group.rotation.y = turn;
+    turn += Math.min((now - last) / 1000, .05);
+    avatar.group.rotation.y = Math.sin(turn * .9) * .45;
     avatar.update(Math.min((now - last) / 1000, .05));
     last = now;
     renderer.render(scene, camera);
   });
 
   function draw() {
-    main.querySelector('#who-is').textContent = NAMES[look.head];
-    for (const [id, key, colors] of [['#skins', 'skin', SKINS], ['#clothes', 'body', CLOTHES]]) {
-      main.querySelector(id).replaceChildren(...colors.map(hex => {
-        const b = document.createElement('button');
-        b.className = 'swatch';
-        b.style.background = '#' + hex;
-        b.setAttribute('aria-label', key === 'skin' ? 'Piel' : 'Color de ropa');
-        b.setAttribute('aria-pressed', look.colors[key] === hex);
-        b.onclick = () => { look.colors[key] = hex; change(); };
-        return b;
-      }));
-    }
+    const { name, woman } = about(id);
+    main.querySelector('#who-is b').textContent = name;
+    main.querySelector('#who-is span').textContent = woman ? '♀ Chica' : '♂ Chico';
+    main.querySelector('#who-is').className = woman ? 'she' : 'he';
+    main.querySelector('#pips').replaceChildren(...free().map(other => Object.assign(document.createElement('i'), { className: other === id ? 'on' : '' })));
   }
-  const change = () => { avatar.set(look); draw(); };
-  // a new person keeps your skin, and comes in their own clothes
+  function show(next) { id = next; avatar.set(preset(id)); draw(); }
   function step(by) {
-    const next = PEOPLE[(PEOPLE.indexOf(look.head) + by + PEOPLE.length) % PEOPLE.length];
-    look = { ...preset(next), colors: look.colors.skin ? { skin: look.colors.skin } : {} };
-    change();
+    const list = free();
+    show(list[(list.indexOf(id) + by + list.length) % list.length]);
+    navigator.vibrate?.(10);
   }
   main.querySelector('#prev').onclick = () => step(-1);
   main.querySelector('#next').onclick = () => step(1);
-  main.querySelector('#dice').onclick = () => { look = randomLook(); change(); };
+  main.querySelector('#ready').onclick = () => done(preset(id));
   draw();
-  main.querySelector('#ready').onclick = () => done({ name: name.value.trim() || 'Jugador', look });
+  // somebody else picked while you were looking
+  return { update(list) { taken = new Set(list); if (taken.has(id)) show(free()[0]); else draw(); } };
 }

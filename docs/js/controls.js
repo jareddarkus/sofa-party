@@ -1,5 +1,7 @@
 // Draws whatever controller the TV asks for.
 import { LOCK_MS } from './howto.js';
+import { gamepad, updatePad } from './gamepad.js';
+import { askMotion, granted } from './motion.js';
 import { pointerBar, pointerOff } from './pointer.js';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const head = v => (v.title ? `<h2>${esc(v.title)}</h2>` : '') + (v.text ? `<p>${esc(v.text)}</p>` : '');
@@ -19,10 +21,11 @@ function howto(main, v, io) {
 
 export function renderView(main, v, io) {
   // continuous controls stay in place while only their text changes
-  const signature = v.k + JSON.stringify(v.buttons ?? '') + (v.hold ?? '') + (v.round ?? '');
+  const signature = v.k + (v.kart ? 'kart' : '') + JSON.stringify(v.buttons ?? '') + (v.hold ?? '') + (v.round ?? '');
   if (['stick', 'swing', 'aim', 'draw'].includes(v.k) && main.dataset.sig === signature && main.firstElementChild?.dataset.live) {
     const h = main.querySelector('.head');
     if (h) h.innerHTML = head(v);
+    if (v.k === 'stick') updatePad(main, v);
     return;
   }
   main.dataset.sig = signature;
@@ -69,17 +72,19 @@ export function renderView(main, v, io) {
   } else if (v.k === 'draw') drawing(main, set, io);
   else if (v.k === 'swing') swing(main, set, v, io);
   else if (v.k === 'aim') aim(main, set, io);
-  else if (v.k === 'stick') stick(main, set, v, io);
+  else if (v.k === 'stick') { main.className = ''; gamepad(main, v, io); }
 }
 
 function home(main, v, io) {
-  main.className = v.screen === 'menu' && v.leader ? '' : 'center';
+  main.className = v.leader ? '' : 'center';
   if (!v.leader) {
     main.innerHTML = `<h1>${v.screen === 'menu' ? '🎮' : '🛋️'}</h1><h2>${v.screen === 'menu' ? 'Eligiendo juego…' : '¡Estás dentro!'}</h2><p>Mira la tele.</p><button data-a="wave">🙌 Saludar</button>`;
   } else if (v.screen === 'menu') {
-    main.innerHTML = `<h2>Elige juego 👑</h2><div class="opts two">${v.games.map(g => `<button data-a="play" data-arg="${g.id}">${g.icon}<br><small>${esc(g.name)}</small></button>`).join('')}</div><button data-a="lobby">⬅ Sala</button>`;
+    main.innerHTML = `<div class="titlebar"><button data-a="lobby">⬅ Sala</button><h2>Elige juego 👑</h2></div>
+      <div class="shelf">${v.games.map(g => `<button data-a="play" data-arg="${g.id}"><span style="background-image:url(assets/how/${g.id}.jpg)"></span><b>${esc(g.name)}</b></button>`).join('')}</div>`;
   } else {
-    main.innerHTML = `<h2>Mandas tú 👑</h2><div class="opts"><button class="primary" data-a="menu">🎮 Elegir juego</button><button data-a="bot">🤖 Añadir bot</button><button data-a="unbot">➖ Quitar bot</button><button data-a="wave">🙌 Saludar</button></div>`;
+    main.innerHTML = `<h2>Mandas tú 👑</h2><button class="primary hero" data-a="menu"><em>🎮</em>Elegir juego</button>
+      <div class="tiles"><button data-a="bot"><em>🤖</em>Añadir bot</button><button data-a="unbot"><em>➖</em>Quitar bot</button><button data-a="wave"><em>🙌</em>Saludar</button></div>`;
   }
   main.dataset.sig = '';
   main.querySelectorAll('[data-a]').forEach(b => b.onclick = () => io.act(b.dataset.a, b.dataset.arg));
@@ -111,14 +116,6 @@ function drawing(main, set, io) {
 }
 
 // ---------- motion ----------
-let motionOn = false;
-async function enableMotion() {
-  if (typeof DeviceMotionEvent === 'undefined') return false;
-  if (DeviceMotionEvent.requestPermission) {
-    try { if (await DeviceMotionEvent.requestPermission() !== 'granted') return false; } catch { return false; }
-  }
-  return motionOn = true;
-}
 let onMotion = null;
 globalThis.addEventListener?.('devicemotion', e => onMotion?.(e));
 
@@ -126,10 +123,10 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // hold: true = hold the pad, swing, let go (bowling, golf-like). false = just swing at the right moment.
 function swing(main, set, v, io) {
-  set(`${!motionOn ? '<button id="mo" class="primary">📱 Usar el movimiento del móvil</button>' : ''}
+  set(`${!granted() ? '<button id="mo" class="primary">📱 Usar el movimiento del móvil</button>' : ''}
     <div class="pad" id="pad"><span>${v.hold ? 'Mantén el dedo aquí, haz el gesto y suelta<br><small>o desliza hacia arriba</small>' : '¡Mueve el móvil como una raqueta!<br><small>o desliza el dedo</small>'}</span></div>`);
   const pad = main.querySelector('#pad');
-  main.querySelector('#mo')?.addEventListener('click', async e => { if (await enableMotion()) e.target.remove(); else e.target.textContent = 'Sin sensor: desliza el dedo'; });
+  main.querySelector('#mo')?.addEventListener('click', async e => { if (await askMotion()) e.target.remove(); else e.target.textContent = 'Sin sensor: desliza el dedo'; });
   let holding = null, peak = null, cool = 0;
   const fire = (power, dir, spin) => {
     cool = performance.now() + 450;
@@ -181,29 +178,4 @@ function aim(main, set, io) {
     io.send({ shoot: { ...at(e), power: clamp(.4 + (performance.now() - start.t) / 1800, .4, 1) } });
     start = null;
   };
-}
-
-function stick(main, set, v, io) {
-  set(`<div class="stickwrap"><div id="stick"><div id="knob"></div></div>
-    <div>${(v.buttons ?? []).map(b => `<button class="act primary" data-p="${b.id}">${esc(b.label)}</button>`).join(' ')}</div></div>`);
-  const base = main.querySelector('#stick'), knob = main.querySelector('#knob');
-  let active = null, sent = 0, value = [0, 0];
-  const move = (e, force) => {
-    const r = base.getBoundingClientRect();
-    let x = (e.clientX - r.left - r.width / 2) / 80, y = (e.clientY - r.top - r.height / 2) / 80;
-    const d = Math.hypot(x, y);
-    if (d > 1) { x /= d; y /= d; }
-    value = [+x.toFixed(2), +y.toFixed(2)];
-    knob.style.transform = `translate(${x * 70}px, ${y * 70}px)`;
-    if (force || performance.now() - sent > 50) { sent = performance.now(); io.send({ stick: value }); }
-  };
-  const release = () => { active = null; knob.style.transform = ''; value = [0, 0]; io.send({ stick: value }); };
-  base.onpointerdown = e => { active = e.pointerId; base.setPointerCapture(active); move(e, true); };
-  base.onpointermove = e => { if (e.pointerId === active) move(e); };
-  base.onpointerup = base.onpointercancel = release;
-  main.querySelectorAll('[data-p]').forEach(b => {
-    const held = v.buttons.find(x => x.id === b.dataset.p)?.hold;
-    b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); navigator.vibrate?.(20); io.send({ press: b.dataset.p, ...(held && { down: true }) }); };
-    if (held) b.onpointerup = b.onpointercancel = () => io.send({ press: b.dataset.p, down: false });
-  });
 }

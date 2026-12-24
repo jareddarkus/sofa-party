@@ -66,10 +66,11 @@ export default {
 
     function title(k) {
       if (k.done) return `🏁 ¡Meta! ${k.done}º`;
-      return k.item ? `Objeto: ${ITEMS[k.item][0]} ${ITEMS[k.item][1]}` : '🏎️ ¡A correr!';
+      return '🏎️ ¡A correr!';
     }
     function phone(k) {
-      ctx.view(k.id, { k: 'stick', title: title(k), text: 'Gira con la palanca. Hacia abajo, frena.',
+      const item = k.item && !k.done ? ITEMS[k.item] : null;
+      ctx.view(k.id, { k: 'stick', title: title(k), kart: { status: title(k), icon: item?.[0] ?? '', name: item?.[1] ?? '' },
         buttons: [{ id: 'drift', label: '🌀 Derrape', hold: true }, { id: 'jump', label: '⤴️ Salto' }, { id: 'item', label: '🎁 Objeto' }], bot: () => botMove(k), botEvery: .12 });
     }
 
@@ -79,7 +80,7 @@ export default {
       if (ctx.time > (k.lineUntil ?? 0)) { k.lineUntil = ctx.time + 2 + ctx.rng() * 3; k.line = (ctx.rng() - .5) * HALF * 1.1; }
       const to = track.point(k.index + 14, k.line);
       const turn = angle(Math.atan2(to.x - k.x, to.z - k.z) - k.heading);
-      return { stick: [clamp(-turn * 2.4, -1, 1), 0] };
+      return { stick: [clamp(-turn * 3.4, -1, 1), 0] };
     }
 
     function give(k) {
@@ -132,7 +133,7 @@ export default {
 
     function drive(k, dt) {
       const [ix, iy] = k.done ? [clamp(-angle(Math.atan2(track.point(k.index + 14).x - k.x, track.point(k.index + 14).z - k.z) - k.heading) * 2, -1, 1), 0] : k.input;
-      k.steer += (ix - k.steer) * Math.min(1, dt * 14);
+      k.steer += (ix - k.steer) * Math.min(1, dt * 9);
       k.boost -= dt; k.spin -= dt; k.shield -= dt; k.star -= dt;
       if (k.rolling > 0 && (k.rolling -= dt) <= 0) phone(k);
 
@@ -146,7 +147,7 @@ export default {
       if (k.drift && !k.air) k.charge += dt * (.6 + Math.max(0, k.steer * k.drift) * .9);
 
       const s = track.sample(k.index);
-      let turn = k.drift ? k.drift * (1.35 + k.steer * k.drift * .85) : k.steer * 2.1 * Math.min(1, k.speed / 9);
+      let turn = k.drift ? k.drift * (1.35 + k.steer * k.drift * .85) : k.steer * 1.5 * Math.min(1, k.speed / 9);       // gentle: tight corners are what drifting is for
       if (k.air) turn *= .45;
       if (k.spin <= 0) k.heading -= turn * dt;
       // a gentle hand on the wheel when you are not steering

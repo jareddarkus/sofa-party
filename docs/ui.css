@@ -42,8 +42,10 @@ button.locked:disabled{opacity:1;background:linear-gradient(90deg,var(--green) 5
 .howto~button{font-size:2em;padding:1.1em;margin-top:1em}
 .waiting{font-weight:800}
 /* pointer controls, always at the bottom of the phone's menus */
-.pointerbar{flex-wrap:wrap;position:sticky;bottom:-14px;margin-top:auto;display:flex;gap:8px;align-items:stretch;padding:10px 0;background:var(--paper);border-top:4px solid var(--line);flex:none}
-.pointerbar button{flex:none;font-size:.9em;padding:.5em .7em;border-radius:18px}
-.trackpad{flex:1;min-width:8em;min-height:56px;display:grid;place-items:center;border:3px dashed var(--me,var(--green));border-radius:18px;font-weight:800;font-size:.85em;touch-action:none;background:#fff}
+.pointerbar{position:sticky;bottom:-14px;margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px 10px 10px;background:var(--paper);border:3px solid var(--line);border-radius:22px;flex:none}
+.pointerbar>b{grid-column:1/-1;font-size:.75em;text-transform:uppercase;letter-spacing:.06em;opacity:.6}
+.pointerbar button{font-size:.9em;padding:.6em .4em;border-radius:16px}
+.pointerbar button:only-of-type{grid-column:1/-1}
+.trackpad{grid-column:1/-1;min-height:64px;display:grid;place-items:center;border:3px dashed var(--me,var(--green));border-radius:16px;font-weight:800;font-size:.9em;touch-action:none;background:#fff}
 .ti,#settings .row .ti,#settings .row b .ti{display:inline-block;width:1.15em;height:1.15em;vertical-align:-.2em;line-height:0}
 .ti svg{width:100%;height:100%}

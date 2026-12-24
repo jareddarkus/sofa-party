@@ -1,10 +1,11 @@
 // The phone as a Wii-style pointer for the menus: tilt and turn it, or drag on the little pad.
 const clamp = v => Math.max(0, Math.min(1, v));
 const rad = Math.PI / 180;
+import { granted, askMotion, onGranted } from './motion.js';
 let now = null, centre = null, extra = [0, 0];      // sensor direction, the direction that means "middle", finger nudges
 let io = null, live = false, sent = [-1, -1], last = 0, listening = false;
 
-const needsAsking = () => typeof DeviceOrientationEvent !== 'undefined' && !!DeviceOrientationEvent.requestPermission;
+const needsAsking = () => !granted();
 
 function position() {
   let x = .5, y = .5;
@@ -47,11 +48,11 @@ export function pointerBar(main, link, leader) {
   live = true;
   const bar = document.createElement('div');
   bar.className = 'pointerbar';
-  bar.innerHTML = `<div class="trackpad">🪄 ${needsAsking() && !listening ? 'Toca para apuntar' : 'Apunta o arrastra'}</div>
+  bar.innerHTML = `<b>Puntero para la tele</b><div class="trackpad">🪄 ${needsAsking() && !listening ? 'Toca para apuntar' : 'Apunta o arrastra'}</div>
     <button data-centre>🎯 Centrar</button>${leader ? '<button class="primary" data-press>👆 Pulsar</button>' : ''}`;
   main.append(bar);
   const pad = bar.querySelector('.trackpad');
-  if (!needsAsking()) listen();
+  onGranted(() => { listen(); if (pad.isConnected) pad.textContent = '🪄 Apunta o arrastra'; });
   let drag = null;
   pad.onpointerdown = e => { pad.setPointerCapture(e.pointerId); drag = [e.clientX, e.clientY]; };
   pad.onpointermove = e => {
@@ -66,8 +67,7 @@ export function pointerBar(main, link, leader) {
   };
   pad.onpointerup = pad.onpointercancel = () => drag = null;
   pad.onclick = async () => {
-    if (!needsAsking() || listening) return;
-    try { if (await DeviceOrientationEvent.requestPermission() === 'granted') { listen(); pad.textContent = '🪄 Apunta o arrastra'; } } catch { /* no sensor: dragging still works */ }
+    if (needsAsking()) await askMotion();
   };
   bar.querySelector('[data-centre]').onclick = () => { centre = now; extra = [0, 0]; navigator.vibrate?.(20); send(true); };
   bar.querySelector('[data-press]')?.addEventListener('click', () => { send(true); navigator.vibrate?.(20); io.point({ press: 1 }); });

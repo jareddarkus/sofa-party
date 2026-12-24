@@ -1,7 +1,7 @@
 // The TV: owns the room, the 3D screen, the menu and the running game.
 import { fillLogos } from './logo.js';
 import { Stage, THREE } from './stage.js';
-import { createAvatar, randomLook, jobs as people } from './avatar.js';
+import { createAvatar, randomLook, preset, PEOPLE, jobs as people } from './avatar.js';
 import { load as loadProp } from './props.js';
 import { FILES, PROPS } from './manifest.js';
 import { useTabler, watchIcons } from './icons.js';
@@ -171,6 +171,17 @@ let players = [];
 let screen = 'lobby', match = null, gameId = null, botCount = 0, intro = false;
 const humans = () => players.filter(p => !p.bot);
 const leader = () => humans().find(p => p.connected)?.id;
+// no two people at the party look the same: a person's choice wins over a bot's
+const headsOf = list => new Set(list.map(p => p.look?.id));
+const freeLook = (list = players) => preset(PEOPLE.find(id => !headsOf(list).has(id)) ?? PEOPLE[0]);
+function assign(player, want) {
+  const others = players.filter(p => p !== player && !p.bot), taken = headsOf(others);
+  player.look = want && PEOPLE.includes(want) && !taken.has(want) ? preset(want) : freeLook(players.filter(p => p !== player && p.look));
+  for (const bot of players) if (bot.bot && bot !== player && bot.look?.id === player.look.id) bot.look = freeLook();
+}
+const meOf = p => ({ color: p.color, name: p.name, leader: p.id === leader(), spanish: settings.spanish, tabler: settings.tabler,
+  who: p.look?.id, taken: humans().filter(q => q !== p).map(q => q.look?.id) });
+const tellEveryone = () => { for (const p of humans()) room.send(p.id, { me: meOf(p) }); };
 const freeColor = () => PLAYER_COLORS.find(c => !players.some(p => p.color === c)) ?? '#888';
 
 const room = hostRoom(code, key, {
@@ -205,8 +216,9 @@ function onPhone(id, msg) {
       players.push(player);
       audio.sfx('join');
     }
-    Object.assign(player, { name: String(h.name || 'Jugador').slice(0, 14), look: h.look ?? player.look ?? randomLook(), connected: true });
-    room.send(id, { me: { color: player.color, name: player.name, leader: id === leader(), spanish: settings.spanish, tabler: settings.tabler } });
+    Object.assign(player, { name: String(h.name || 'Jugador').slice(0, 14), connected: true });
+    assign(player, h.look?.id ?? player.look?.id);
+    tellEveryone();
     if (match) {
       if (match.views.has(id)) match.resend(id);
       else room.send(id, { view: { k: 'msg', title: '¡Ya casi!', text: 'Entras en la siguiente partida.' } });
@@ -294,7 +306,7 @@ async function startDemo() {
   stage.clear();
   lobbyActors = new Map();
   document.body.classList.add('demo');
-  const bots = ['Pepa', 'Lolo', 'Curro', 'Tina', 'Rufo', 'Nina'].map((name, i) => ({ id: `demo${i}`, name, look: randomLook(), color: PLAYER_COLORS[i], bot: true, connected: true }));
+  const bots = ['Pepa', 'Lolo', 'Curro', 'Tina', 'Rufo', 'Nina'].map((name, i) => ({ id: `demo${i}`, name, look: preset(PEOPLE[i]), color: PLAYER_COLORS[i], bot: true, connected: true }));
   demo = createMatch(game, bots, { ...env, sendView() {}, buzz() {}, hud() {}, banner() {}, sound() {}, onEnd: () => setTimeout(startDemo, 2000) });
   dress('football');
 }
@@ -453,7 +465,7 @@ async function startGame(id) {
   flyIn();
   if (intro) showHow(info);
   else $('#how').classList.add('hidden');
-  for (const p of humans()) room.send(p.id, { me: { color: p.color, name: p.name, leader: p.id === leader(), spanish: settings.spanish, tabler: settings.tabler } });
+  tellEveryone();
 }
 
 function finish({ winners, scores, title, ranking: order }) {
@@ -484,7 +496,13 @@ function finish({ winners, scores, title, ranking: order }) {
       const block = new THREE.Mesh(new THREE.CylinderGeometry(.8, .85, won ? .9 : .3, 24), new THREE.MeshStandardMaterial({ color: p.color }));
       block.position.set(x, won ? .45 : .15, 0);
       stage.add(block);
-      podium.push(stage.actor(p).place(x, won ? .9 : .3, 0).play(won ? 'Cheer' : winners.length ? 'Sit_Floor_Idle' : 'Idle'));
+      const actor = stage.actor(p).place(x, won ? .9 : .3, 0).play(won ? 'Cheer' : 'Idle');
+      actor.symbol = won ? 'Cheer' : winners.length ? 'Sit_Floor_Idle' : null;
+      if (!won && actor.symbol) stage.fx.emote(actor, actor.symbol);
+      const two = ['surprised', 'sad', 'angry'].sort(() => Math.random() - .5).slice(0, 2);
+      actor.moods = won ? ['happy'] : winners.length ? two : null;
+      actor.moodAt = 0; actor.mood = 0;
+      podium.push(actor);
     });
     const far = Math.max(11.5, ranking.length * 2.8), aside = far * .14;
     stage.camera([aside, 3.6, far], [aside, .9, 0], true);
@@ -507,7 +525,7 @@ function finish({ winners, scores, title, ranking: order }) {
 function addBot(quiet) {
   if (players.length >= 8) return;
   const n = ++botCount;
-  players.push({ id: `bot${n}${Math.random().toString(36).slice(2, 5)}`, name: ['Pepa', 'Lolo', 'Curro', 'Tina', 'Rufo', 'Nina', 'Paco'][(n - 1) % 7] + ' 🤖', look: randomLook(), color: freeColor(), bot: true, auto: !!quiet, connected: true });
+  players.push({ id: `bot${n}${Math.random().toString(36).slice(2, 5)}`, name: ['Pepa', 'Lolo', 'Curro', 'Tina', 'Rufo', 'Nina', 'Paco'][(n - 1) % 7] + ' 🤖', look: freeLook(), color: freeColor(), bot: true, auto: !!quiet, connected: true });
   if (!quiet) { audio.sfx('pop'); refresh(); }
 }
 
@@ -569,7 +587,7 @@ function setting(arg) {
   audio.choose(settings.song);
   if (key === 'tabler') {
     useTabler(settings.tabler);
-    for (const p of humans()) room.send(p.id, { me: { color: p.color, name: p.name, leader: p.id === leader(), spanish: settings.spanish, tabler: settings.tabler } });
+    tellEveryone();
   }
   audio.levels(settings.music, settings.sfx);
   audio.sfx('pop');
@@ -694,10 +712,15 @@ function step(dt) {
     const crowd = [...lobbyActors.values()].filter(a => !a.target);
     crowd[Math.random() * crowd.length | 0]?.play(['Cheer', 'Interact', 'Jump_Idle'][Math.random() * 3 | 0], true, 1.2);
   }
+  if (screen === 'results') for (const a of podium) {
+    if (!a.moods || (a.moodAt -= dt) > 0) continue;
+    a.moodAt = 1.6 + Math.random() * 1.4;
+    a.feel(a.moods[a.mood++ % a.moods.length], 30);
+  }
   if (screen === 'results' && podium.length && (nextEmote -= dt) <= 0) {
     nextEmote = .7 + Math.random() * .9;                       // now and then somebody celebrates or sulks
     const actor = podium[Math.random() * podium.length | 0];
-    if (actor.pose !== 'Idle') stage.fx.emote(actor, actor.pose);
+    if (actor.symbol) stage.fx.emote(actor, actor.symbol);
   }
   const k = stage.snap ? 1 : 1 - Math.exp(-dt * (flight ? 1.8 : stage.ease ?? 3.5));
   stage.snap = false;

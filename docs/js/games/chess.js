@@ -63,7 +63,7 @@ export default {
   create(ctx) {
     const t = teams(ctx);
     const piece = ctx.options.chess3d ? piece3d : disc;
-    let game = C.newGame(), selected = null, locked = false, plies = 0;
+    let clock, game = C.newGame(), selected = null, locked = false, plies = 0;
     const moving = [];
     table(ctx, 9.6, 9.6, '#8a6440');
     const pos = i => [(i % 8) - 3.5, Math.floor(i / 8) - 3.5];
@@ -160,7 +160,13 @@ export default {
       if (C.inCheck(game)) ctx.sound('bell');
       hud();
       views();
+      arm();
       ctx.buzz(t.mover(side()).id);
+    }
+    // a player who walks away does not freeze the game: after a long while the move is made for them
+    function arm() {
+      ctx.cancel(clock);
+      clock = ctx.wait(90, () => { if (!locked) move(C.botMove(game, ctx.rng, 1)); });
     }
     function adjudicate() {
       const v = C.evaluate(game, 'w');
@@ -170,6 +176,7 @@ export default {
     C.status(game);
     hud();
     views();
+    arm();
     return {
       input(id, msg) {
         if (locked || id !== t.mover(side()).id || !Number.isInteger(msg.cell)) return;

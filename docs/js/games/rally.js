@@ -116,6 +116,10 @@ export function rally(ctx, cfg) {
     input(id, msg) {
       const p = players.find(p => p.id === id);
       if (!p || !msg.swing) return;
+      // swinging non-stop is not a way to return everything: a swing straight after another is a whiff
+      const hasty = ctx.time - (p.lastSwing ?? -9) < .7;
+      p.lastSwing = ctx.time;
+      if (hasty) return;
       p.swingT = .3;
       if (state === 'serve') { if (p === hitter) hit(p, msg.swing); return; }
       if (state !== 'play' || p !== shot.receiver || shot.swung || shot.out) return;

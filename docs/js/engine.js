@@ -1,3 +1,16 @@
+// A phone may only choose what its screen is offering right now: late, doubled or made-up taps are dropped.
+function offered(view, msg) {
+  const option = () => !!view.options?.some(o => !o.disabled && o.id === msg.a);
+  const cell = () => Number.isInteger(msg.cell) && !!view.cells?.[msg.cell]?.on;
+  switch (view?.k) {
+    case 'buttons': case 'cards': return option();
+    case 'grid': return cell();
+    case 'map': return cell() || option();
+    case 'msg': case 'howto': return false;
+    default: return true;
+  }
+}
+
 // Runs one game. No DOM here, so every game can also be played headless by bots in tests.
 export function createMatch(game, players, env) {
   const rng = env.rng ?? Math.random;
@@ -70,7 +83,11 @@ export function createMatch(game, players, env) {
   return {
     get over() { return over; },
     views,
-    input(id, msg) { if (!over && ctx.player(id)) api.input?.(id, msg); },
+    input(id, msg) {
+      if (over || !ctx.player(id) || !msg || typeof msg !== 'object') return;
+      // letting go of a stick or a held button always counts
+      if (msg.stick || msg.down === false || offered(views.get(id), msg)) api.input?.(id, msg);
+    },
     tick(dt) {
       if (over) return;
       time += dt;

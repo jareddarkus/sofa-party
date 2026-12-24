@@ -171,6 +171,7 @@ const room = hostRoom(code, key, {
     if (!p) return;
     p.connected = false;
     match?.input(id, { stick: [0, 0] });      // nobody keeps running after their phone drops
+    match?.input(id, { press: 'drift', down: false });
     refresh();
     checkReady();                              // and nobody waits for them
     cursors.drop(id);
@@ -184,6 +185,12 @@ function onPhone(id, msg) {
   if (msg.hello) {
     const h = msg.hello;
     if (!player) {
+      // a seat left empty (a phone that came back as somebody new) is given up before anyone is turned away
+      if (players.length >= 8) {
+        const ghost = players.findIndex(p => !p.connected && !match?.views.has(p.id));
+        const spare = ghost >= 0 ? ghost : screen === 'playing' ? -1 : players.findLastIndex(p => p.bot);
+        if (spare >= 0) players.splice(spare, 1);
+      }
       if (humans().length >= 8) return room.send(id, { full: true });
       player = { id, color: freeColor(), bot: false };
       players.push(player);
@@ -198,6 +205,10 @@ function onPhone(id, msg) {
     return;
   }
   if (!player) return room.send(id, { hi: true });
+  if (!msg.g && !msg.p && msg.act !== 'ready') {      // hammering buttons does nothing extra
+    if (performance.now() - (player.tapped ?? 0) < 300) return;
+    player.tapped = performance.now();
+  }
   if (msg.g) { if (!intro) match?.input(id, msg.g); }
   else if (msg.p) cursors.move(player, msg.p[0], msg.p[1]);
   else if (msg.press) cursors.press(id);
@@ -403,6 +414,7 @@ function showHow(info) {
   checkReady();
 }
 
+let starts = 0;
 async function startGame(id) {
   const info = GAMES.find(g => g.id === id);
   if (!info) return;
@@ -410,8 +422,10 @@ async function startGame(id) {
   if (series.played >= GAMES_PER_MATCH) newSeries();
   show('playing');
   env.banner('Preparando…', 30);
+  const turn = ++starts;
   const game = await loadGame(id);
-  if (screen !== 'playing') return;
+  if (screen !== 'playing' || turn !== starts) return;      // two quick taps start one game
+  stopMatch();
   // make sure there are enough players, and no more than the game allows
   players = players.filter(p => !p.auto || series.played > 0);     // stand-ins added for the previous game leave
   while (players.filter(p => p.connected || p.bot).length < info.min) addBot(true);

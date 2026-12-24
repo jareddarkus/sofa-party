@@ -75,7 +75,7 @@ export default {
       const ring = mesh(new THREE.TorusGeometry(.72, .09, 8, 32), COLORS[s], 0, .06, 0);
       ring.rotation.x = Math.PI / 2;
       actor.group.add(ring);
-      return { p, id: p.id, s, actor, home: [(s ? 1 : -1) * (4 + (k % 2) * 3), [0, -3, 3, 0][k]], input: [0, 0], dash: 0, cool: 0, kickCool: 0, kick: 0, h: 0, vh: 0, kx: 0, kz: 0, stun: 0, face: s ? -Math.PI / 2 : Math.PI / 2, moving: false };
+      return { p, id: p.id, s, actor, home: [(s ? 1 : -1) * (4 + (k % 2) * 3), [0, -3, 3, 0][k]], input: [0, 0], dash: 0, cool: 0, kickCool: 0, kick: 0, safe: 0, h: 0, vh: 0, kx: 0, kz: 0, stun: 0, face: s ? -Math.PI / 2 : Math.PI / 2, moving: false };
     });
     // position, velocity and spin (radians a second round each axis)
     const b = { x: 0, z: 0, vx: 0, vz: 0, y: BR, vy: 0, wx: 0, wy: 0, wz: 0 };
@@ -146,10 +146,11 @@ export default {
     function boot(c) {
       const fx = Math.sin(c.face), fz = Math.cos(c.face);
       for (const o of players) {
-        if (o === c) continue;
+        if (o === c || o.safe > 0) continue;
         const dx = o.x - c.x, dz = o.z - c.z, d = Math.hypot(dx, dz) || .001;
         if (d > 2.6 || (d > 1.6 && (dx * fx + dz * fz) / d < 0) || Math.abs(o.h - c.h) > 1.5) continue;
         shove(o, dx + fx * .4, dz + fz * .4, 17);
+        o.safe = 1.4;
         o.vh = Math.max(o.vh, 4);
         o.actor.play('Hit', true, .5);
         o.air = false;
@@ -189,10 +190,9 @@ export default {
       c.x -= nx * overlap * .2; c.z -= nz * overlap * .2;
       const closing = (b.vx - c.vx) * nx + b.vy * ny + (b.vz - c.vz) * nz;
       if (closing < 0) {
-        const j = -closing * (c.dash > 0 ? 1.8 : 1.35);
+        const j = -closing * (c.dash > 0 ? 1.4 : 1.15);          // a body only gets in the way: shooting is for the leg
         b.vx += nx * j; b.vy += ny * j; b.vz += nz * j;
         if (c.dash > 0) b.vy += 3;
-        if (c.h > .3) b.vy += 2;                                    // a header from a jump
         b.vy = Math.min(b.vy, 8);                                   // bodies never launch it into orbit
         if (-closing > 7) { c.actor.feel('surprised', 1); ctx.sound('hit'); ctx.stage.fx.hit(b.x - nx * BR, b.y - ny * BR, b.z - nz * BR, '#ffffff', .8); }
       }
@@ -205,11 +205,20 @@ export default {
       return true;
     }
 
+    // only the leg can shoot: from the hip to the boot, wherever in the air the player happens to be
+    function legTouches(c) {
+      const fx = Math.sin(c.face), fz = Math.cos(c.face);
+      if ((b.x - c.x) * fx + (b.z - c.z) * fz <= 0) return false;
+      const ax = c.x, ay = 1.1 + c.h, az = c.z, lx = fx * 1.25, ly = -.65, lz = fz * 1.25;
+      const k = clamp(((b.x - ax) * lx + (b.y - ay) * ly + (b.z - az) * lz) / (lx * lx + ly * ly + lz * lz), 0, 1);
+      return Math.hypot(b.x - ax - lx * k, b.y - ay - ly * k, b.z - az - lz * k) <= BR + .35;
+    }
+
     // A kick: the faster the ball comes in, the harder and higher it goes back; running adds power,
     // and striking across the ball gives it swerve.
     function strike(c) {
       const dx = b.x - c.x, dz = b.z - c.z, d = Math.hypot(dx, dz) || .001;
-      if (d > REACH || b.y > BR + 2.2 + c.h) return false;
+      if (!legTouches(c)) return false;
       const fx = Math.sin(c.face), fz = Math.cos(c.face);
       let ax = dx / d * .65 + fx * .35, az = dz / d * .65 + fz * .35;
       const a = Math.hypot(ax, az) || 1;
@@ -287,7 +296,7 @@ export default {
         left -= dt;
         for (const c of players) {
           const [ix, iz] = c.input, speed = c.dash > 0 ? 13 : 6;
-          c.cool -= dt; c.dash -= dt; c.kickCool -= dt;
+          c.cool -= dt; c.dash -= dt; c.kickCool -= dt; c.safe -= dt;
           c.vx += (ix * speed - c.vx) * Math.min(1, dt * 9);
           c.vz += (iz * speed - c.vz) * Math.min(1, dt * 9);
           c.x = clamp(c.x + c.vx * dt, -W + PR, W - PR);
@@ -296,11 +305,11 @@ export default {
           if (Math.hypot(c.vx, c.vz) > 1) c.face = Math.atan2(c.vx, c.vz);
         }
         for (let i = 0; i < players.length; i++) for (let j = i + 1; j < players.length; j++) bump(players[i], players[j]);
-        // the boot stays live for a moment, so a kick pressed a little early still connects
-        for (const c of players) if (c.kick > 0) c.kick = strike(c) ? 0 : c.kick - dt;
         // small steps, so a hard shot never passes through anything
         for (let n = 0; n < 3; n++) {
           flight(dt / 3);
+          // the boot stays live for a moment, so a kick pressed a little early still connects
+          for (const c of players) if (c.kick > 0) c.kick = strike(c) ? 0 : c.kick - dt / 3;
           for (const c of players) if (touch(c) && c.dash > 0) { c.dash = 0; ctx.sound('hit'); }
           if (Math.abs(b.z) > D - BR) { b.z = Math.sign(b.z) * (D - BR); b.vz *= -.75; b.wy *= .5; }
           // past the posts or over the bar the ball comes back off the boards

@@ -85,6 +85,8 @@ export default {
     };
 
     function use(c) {
+      if (ctx.time < (c.next ?? 0)) return;
+      c.next = ctx.time + .22;                       // hammering the button chops no faster
       const s = nearest(c);
       if (!s) return;
       const held = c.held, item = s.item;

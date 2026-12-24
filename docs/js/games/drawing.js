@@ -24,6 +24,7 @@ export default {
     const turns = players.length <= 4 ? 2 : 1;
     const order = Array.from({ length: turns }, () => players).flat();
     const words = ctx.shuffle([...new Set(ctx.options.spanish ? PALABRAS : DRAW)]);
+    const nextTry = {};
     let index = -1, artist, word, guessed, left, phase, feed, options;
     ctx.stage.floor('#f3d9a4', 40);
     const actors = players.map((p, i) => {
@@ -90,13 +91,16 @@ export default {
         if (phase === 'choose') { if (id === artist.id && options.includes(msg.a)) start(msg.a); return; }
         if (phase !== 'draw') return;
         if (id === artist.id) {
-          if (msg.stroke) ctx.sketch.stroke(msg.stroke.slice(0, 200), String(msg.color), Math.min(40, +msg.w || 8));
+          if (Array.isArray(msg.stroke) && msg.stroke.every(Array.isArray)) ctx.sketch.stroke(msg.stroke.slice(0, 200), String(msg.color), Math.min(40, +msg.w || 8));
           if (msg.clear) ctx.sketch.clear();
           return;
         }
         if (typeof msg.text !== 'string' || guessed.has(id)) return;
         const guess = normal(msg.text), target = normal(word), name = esc(ctx.player(id).name);
         if (!guess) return;
+        // one try a second, so nobody wins by firing off every word they know
+        if (guess !== target && ctx.time < (nextTry[id] ?? 0)) return;
+        nextTry[id] = ctx.time + 1;
         if (guess === target) {
           const points = 40 + Math.round(left / TIME * 60) + (guessed.size ? 0 : 20);
           guessed.add(id);

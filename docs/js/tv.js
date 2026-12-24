@@ -1,4 +1,5 @@
 // The TV: owns the room, the 3D screen, the menu and the running game.
+import { fillLogos } from './logo.js';
 import { Stage, THREE } from './stage.js';
 import { createAvatar, randomLook, preload } from './avatar.js';
 import { stepsHTML, LOCK_MS } from './howto.js';
@@ -20,6 +21,8 @@ import qrcode from '../vendor/qrcode.mjs';
 const $ = s => document.querySelector(s);
 const params = new URLSearchParams(location.search);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+fillLogos();
 
 // ---------- 3D ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('#view'), antialias: true, alpha: true });

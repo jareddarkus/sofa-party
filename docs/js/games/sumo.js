@@ -91,6 +91,7 @@ export default {
         o.vx += (fx * .6 + dx / (d || 1) * .4) * 13; o.vz += (fz * .6 + dz / (d || 1) * .4) * 13;
         o.stun = .3;
         o.actor.play('Hit', true, .5);
+        ctx.stage.fx.hit((o.x + f.x) / 2, 1.4, (o.z + f.z) / 2);
         ctx.sound('hit');
         ctx.buzz(o.id);
       }

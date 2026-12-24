@@ -123,6 +123,8 @@ export default {
       if (k.shield > 0) { k.shield = 0; ctx.sound('pop'); return; }
       k.spin = 1.1;
       k.boost = 0;
+      ctx.stage.fx.hit(k.x, k.y + 1.2, k.z, '#ffb02e', 1.8);
+      ctx.stage.fx.dust(k.x, k.y, k.z, 10, '#ffffff', 1.6);
       ctx.sound('hit');
       ctx.buzz(k.id);
     }
@@ -167,6 +169,7 @@ export default {
         k.course += along * Math.min(1, dt * 12);
         k.heading += angle(Math.atan2(sl.fx, sl.fz) - k.heading) * Math.min(1, dt * 5);
         k.speed *= 1 - Math.min(.5, Math.abs(along)) * dt * 3;
+        if (k.speed > 12 && Math.abs(along) > .12 && ctx.rng() < dt * 14) ctx.stage.fx.hit(k.x + sl.rx * Math.sign(road.side), k.y + .6, k.z + sl.rz * Math.sign(road.side), '#ffb02e', .5);
         road = track.on(k.x, k.z, k.index);
       }
       k.side = road.side;
@@ -182,6 +185,7 @@ export default {
         k.y += k.vy * dt;
         if (Number.isFinite(ground) && k.y <= ground && k.y > ground - 1.3) {
           k.y = ground;
+          if (k.vy < -6) ctx.stage.fx.dust(k.x, ground, k.z, 9, '#f1e6d0', 1.5);
           if (k.vy < -9) { ctx.sound('tap'); k.speed *= .96; }
           k.vy = 0; k.air = false;
         }
@@ -211,7 +215,17 @@ export default {
       }
     }
 
+    // smoke off the back wheels while drifting, fire behind a turbo
+    function trail(k, dt) {
+      if ((k.puff = (k.puff ?? 0) - dt) > 0) return;
+      k.puff = .045;
+      const fx = Math.sin(k.heading), fz = Math.cos(k.heading), drifting = k.drift !== 0 && !k.air;
+      if (drifting) for (const side of [-1, 1]) ctx.stage.fx.puff('smoke_07', k.x - fx * 1.4 + fz * side * 1.1, k.y + .35, k.z - fz * 1.4 - fx * side * 1.1, { size: .8, grow: 3, life: .5, v: [-fx * 2, 1, -fz * 2], opacity: .6, spin: side * 2 });
+      if (k.boost > 0) ctx.stage.fx.puff('flame_05', k.x - fx * 2.6, k.y + .8, k.z - fz * 2.6, { color: '#ffb02e', size: 1.5, grow: -2.5, life: .28, v: [-fx * 5, .5, -fz * 5], glow: true });
+      if (k.star > 0) ctx.stage.fx.puff('star_06', k.x + (ctx.rng() - .5) * 2.4, k.y + 1 + ctx.rng(), k.z + (ctx.rng() - .5) * 2.4, { color: ['#ff9a2f', '#ffe04a', '#6fd0ff'][Math.floor(ctx.rng() * 3)], size: .9, life: .45, v: [0, 1.5, 0], glow: true });
+    }
     function draw(k, dt) {
+      trail(k, dt);
       k.g.position.set(k.x, k.y, k.z);
       const lean = k.drift * .32;
       k.roll += dt * 14;

@@ -110,6 +110,7 @@ export default {
       } else if (s.kind === 'board' && !held && item?.state === 'raw') {
         s.progress += .26;
         c.actor.play('1H_Melee_Attack_Chop', true, .5);
+        ctx.stage.fx.dust(c.actor.group.position.x, .9, c.actor.group.position.z, 4, '#ffffff', .5);
         ctx.sound('hit');
         if (s.progress >= 1) { item.state = 'chopped'; s.progress = 0; ctx.sound('good'); }
         redraw(s.view, s.item);

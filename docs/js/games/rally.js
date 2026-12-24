@@ -80,6 +80,7 @@ export function rally(ctx, cfg) {
     p.actor.play('1H_Melee_Attack_Slice_Diagonal', true, .6);
     ctx.sound(cfg.sound);
     const from = { x: p.actor.group.position.x + p.dir * .4, z: p.actor.group.position.z - p.dir * .3 };
+    ctx.stage.fx.hit(from.x + p.dir * .4, 1.6, from.z, '#ffffff', .55);
     launch(from, p, swing, quality);
   }
 

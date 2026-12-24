@@ -1,3 +1,4 @@
+import { logoSVG } from './logo.js';
 // The phone: sign in, dress your character, then act as the controller for whatever the TV asks.
 import { joinRoom } from './net.js';
 import { api } from './api.js';
@@ -36,7 +37,7 @@ document.getElementById('tools').onclick = e => {
 };
 
 function askCode() {
-  screen(`<h1 class="logo">We<span>Party!</span></h1><h2>Escribe el código de la tele</h2>
+  screen(`<h1 class="logo">${logoSVG()}</h1><h2>Escribe el código de la tele</h2>
     <input id="code" maxlength="4" autocapitalize="characters" autocomplete="off" style="text-align:center;font-size:40px;letter-spacing:.3em">
     <button class="primary" id="go">Entrar</button>`);
   $('#go').onclick = () => {

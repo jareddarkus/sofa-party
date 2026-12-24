@@ -1,5 +1,6 @@
 // The 3D set every game builds on: shapes, actors (player characters) and the camera target.
 import * as THREE from '../vendor/three.module.js';
+import { FX } from './fx.js';
 
 export { THREE };
 const materials = new Map();
@@ -91,7 +92,7 @@ export class Actor {
     this.pose = 'Idle';
     return this;
   }
-  play(name, once = false, seconds = 0) { this.pose = name; this.gait = null; this.avatar?.play(name, once); this.busy = seconds; return this; }
+  play(name, once = false, seconds = 0) { this.pose = name; this.gait = null; this.avatar?.play(name, once); this.busy = seconds; this.fx?.emote(this, name); return this; }
   update(dt) {
     if (this.target) {
       const p = this.group.position, dx = this.target.x - p.x, dz = this.target.z - p.z, d = Math.hypot(dx, dz), step = this.speed * dt;
@@ -117,6 +118,7 @@ export class Stage {
     this.eye = new THREE.Vector3(0, 8, 14);
     this.look = new THREE.Vector3(0, 1, 0);
     this.sky = '#b2def4';
+    this.fx = new FX(this);
   }
   add(...objects) { this.root.add(...objects); return objects[0]; }
   // a game can ask for a steadier camera: how fast it follows, how much it drifts, whether hits jolt it
@@ -125,6 +127,7 @@ export class Stage {
   actor(player, scale = 1) {
     const actor = new Actor(player, this.makeAvatar(player.look));
     actor.group.scale.setScalar(scale);
+    actor.fx = this.fx;
     this.actors.push(actor);
     this.root.add(actor.group);
     return actor;
@@ -138,6 +141,7 @@ export class Stage {
   }
   update(dt) {
     for (const a of this.actors) a.update(dt);
+    this.fx.update(dt);
     this.separate(dt);
     for (const a of this.actors) if (a.group.parent === this.root) a.move(dt);
   }
@@ -161,6 +165,7 @@ export class Stage {
   // name tags always face the screen, however the character turns
   billboard(camera) { for (const f of this.faces) f.quaternion.copy(camera.quaternion); for (const a of this.actors) if (a.tag) a.tag.quaternion.copy(a.group.quaternion).invert().multiply(camera.quaternion); }
   clear() {
+    this.fx.clear();
     this.root.clear();
     this.actors = [];
     this.ground = null;

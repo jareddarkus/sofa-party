@@ -89,6 +89,14 @@ export function goalNet(stage, side, W, GOAL, HEIGHT) {
   draw();
   let time = 0;
   return {
+    // a blast shoves every loose knot away from it, and the net billows
+    blast(x, y, z) {
+      for (const k of knots) {
+        if (k.pinned) continue;
+        const dx = k.x - x, dy = k.y - y, dz = k.z - z, d = Math.hypot(dx, dy, dz) || 1, push = .5 / (1 + d * .4);
+        k.x += dx / d * push; k.y += dy / d * push; k.z += dz / d * push;
+      }
+    },
     update(dt, ball, radius) {
       const n = Math.min(6, Math.ceil(dt * 120));
       for (let i = 0; i < n; i++) step(dt / n, ball, radius, time += dt / n);

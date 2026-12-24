@@ -1,5 +1,6 @@
 // Everything around the playing area: sky, stadium stands with a lively audience, floodlights,
 // flags, and countryside beyond. Built fresh for each game by the TV page.
+import { logoSVG } from './logo.js';
 import * as THREE from '../vendor/three.module.js';
 import { label } from './stage.js';
 import { prop } from './props.js';
@@ -159,24 +160,22 @@ function openSky(dark) {
   return { root, night: dark, colors, fog: [130, 330], react() {}, update(dt, camera) { dome.position.copy(camera.position); } };
 }
 
-// the title exactly as on the first screen: white board, black "We", blue "Party!", with depth
+// the title exactly as on the first screen
 function logo(width) {
   if (!globalThis.document) return new THREE.Object3D();
   const canvas = document.createElement('canvas');
   canvas.width = 1024; canvas.height = 320;
   const g = canvas.getContext('2d');
-  g.fillStyle = '#fff';
-  g.beginPath(); g.roundRect(6, 6, 1012, 308, 60); g.fill();
-  g.font = '900 220px Nunito, "Segoe UI", system-ui, sans-serif';
-  g.textBaseline = 'middle';
-  const we = g.measureText('We').width, start = (1024 - we - g.measureText('Party!').width) / 2;
-  for (const [text, x, face, depth] of [['We', start, '#111111', '#cfcad8'], ['Party!', start + we, '#2f6fe4', '#1c479c']]) {
-    g.fillStyle = depth; g.fillText(text, x, 168);
-    g.fillStyle = face; g.fillText(text, x, 156);
-  }
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = 8;
+  const picture = new Image();
+  picture.onload = () => {
+    const h = 1024 * picture.height / picture.width;
+    g.drawImage(picture, 0, (320 - h) / 2, 1024, h);
+    map.needsUpdate = true;
+  };
+  picture.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(logoSVG(1024));
   return new THREE.Mesh(new THREE.PlaneGeometry(width, width * 320 / 1024), new THREE.MeshBasicMaterial({ map, transparent: true, toneMapped: false, fog: false }));
 }
 

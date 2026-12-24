@@ -79,6 +79,8 @@ export default {
       const points = ringScore(Math.hypot(to.x, to.y - H));
       s.total += points;
       s.shots++;
+      ctx.stage.fx.hit(to.x, to.y, to.z + .4, points >= 9 ? '#ffd23f' : '#ffffff', points >= 9 ? 1.2 : .6);
+      if (points === 10) ctx.stage.fx.boom(to.x, to.y, to.z + .4, '#ffd23f', .35);
       ctx.sound(points >= 9 ? 'win' : points ? 'hit' : 'bad');
       if (points === 10) ctx.banner('¡DIANA! 🎯');
       s.actor.play(points >= 8 ? 'Cheer' : points ? 'Idle' : 'Sit_Floor_Idle', false, 2);

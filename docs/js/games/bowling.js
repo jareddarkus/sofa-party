@@ -111,7 +111,7 @@ export default {
       if (!b.gutter && Math.abs(b.x) > HALF - BALL_R * .4 && b.z > DECK + .4) { b.gutter = true; b.x = Math.sign(b.x) * (HALF + .3); b.vx = 0; ctx.sound('bad'); }
       b.y = b.gutter ? BALL_R - .15 : BALL_R;
       const knock = sim.step(dt, b.z < DECK - 3.4 ? null : b, BALL_R);
-      if (knock > 1.2 && ctx.time - lastClack > .08) { lastClack = ctx.time; ctx.sound('pins'); }
+      if (knock > 1.2 && ctx.time - lastClack > .08) { lastClack = ctx.time; ctx.stage.fx.hit(b.x, 1, b.z, '#ffffff', Math.min(1, knock / 6)); ctx.sound('pins'); }
     }
     function settle() {
       const s = players[turn];
@@ -121,7 +121,7 @@ export default {
       s.rolls.push(count);
       const all = standing.every(x => !x);
       const message = all && before.fresh ? '¡PLENO! 🎉' : all ? '¡Semipleno!' : count ? `${count} bolo${count > 1 ? 's' : ''}` : 'Ni uno…';
-      if (all) { s.actor.play('Cheer', false, 2.5); ctx.sound('win'); ctx.banner(message); }
+      if (all) { s.actor.play('Cheer', false, 2.5); ctx.stage.fx.boom(0, 1.5, DECK - 1.5, '#ffd23f', .6); ctx.sound('win'); ctx.banner(message); }
       else if (!count) s.actor.play('Sit_Floor_Idle', false, 2);
       rolling = null;
       hud(`${s.p.name}: ${message}`);

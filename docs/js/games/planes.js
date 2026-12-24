@@ -207,6 +207,7 @@ export default {
             if (r.taken || r.s <= before || r.s > f.s || Math.hypot(r.u - f.u, r.v - f.v) > r.r + .5) continue;
             r.taken = true;
             score[f.id] += r.points;
+            ctx.stage.fx.hit(f.g.position.x, f.g.position.y, f.g.position.z, r.points > 1 ? '#ffd23f' : '#8fe8ff', 1.3);
             ctx.sound(r.points > 1 ? 'good' : 'pop');
             ctx.buzz(f.id);
           }
@@ -226,7 +227,7 @@ export default {
           a.u = clamp(a.u + nx * push, -WIDE, WIDE); b.u = clamp(b.u - nx * push, -WIDE, WIDE);
           a.v = clamp(a.v + ny * push, -HIGH, HIGH); b.v = clamp(b.v - ny * push, -HIGH, HIGH);
           a.du = nx * 7; b.du = -nx * 7; a.dv = ny * 4; b.dv = -ny * 4;
-          if (time - a.bumped > .8) { a.bumped = b.bumped = time; ctx.sound('hit'); ctx.buzz(a.id); ctx.buzz(b.id); }
+          if (time - a.bumped > .8) { a.bumped = b.bumped = time; ctx.stage.fx.hit((a.g.position.x + b.g.position.x) / 2, (a.g.position.y + b.g.position.y) / 2, (a.g.position.z + b.g.position.z) / 2, '#ffe45c', 1.4); ctx.sound('hit'); ctx.buzz(a.id); ctx.buzz(b.id); }
         }
         for (const r of rings) {
           if (!r.taken) { r.m.rotateZ(dt * .8); continue; }

@@ -107,7 +107,6 @@ button.big{font-size:18px;padding:1em;border-radius:16px}
 .round small{font-size:calc(var(--size)*.15);text-transform:none;letter-spacing:0;font-weight:800}
 .round.down,.round:active{transform:scale(.93);box-shadow:none;background:#3a3d4a;filter:none}
 .count1 .round,.count2 .n0,.count3 .n0,.kart .k-drift{background:var(--me,var(--blue))}
-.count2 .n1,.count3 .n1,.count3 .n2,.kart .k-item,.kart .k-jump,.kart .k-brake{background:#23252e}
+.count2 .n1,.count3 .n1,.count3 .n2,.kart .k-item{background:#23252e}
 .count1 .round.down,.count2 .n0.down,.count3 .n0.down,.kart .k-drift.down{filter:brightness(1.25);background:var(--me,var(--blue))}
 .kart .k-item.full{background:#fff;color:#111216;animation:none}
-.kart .k-brake{color:#ff8a8a}

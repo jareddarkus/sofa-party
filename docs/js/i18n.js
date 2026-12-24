@@ -48,6 +48,7 @@ Cohete=Rocket
 Escudo=Shield
 Estrella=Star
 Puntero para la tele=Point at the TV
+Derrapa en las curvas=Drift round the bends
 Tu apodo=Your nickname
 Saludar=Wave
 Añadir bot=Add a bot

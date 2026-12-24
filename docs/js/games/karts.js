@@ -1,11 +1,11 @@
-// Karts: three laps of one of four circuits, with drifting, jumping and surprise boxes.
+// Karts: three laps of one of four circuits, with drifting, ramps and surprise boxes.
 // Every car is identical; what differs is how you drive and what the boxes give you.
 import { box, ball, mesh, label, THREE } from '../stage.js';
 import { TRACKS, buildTrack, HALF, FLOOR, SAMPLES } from './tracks.js';
 import { world, car } from './kartworld.js';
 import { esc, clamp } from './common.js';
 
-const LAPS = 3, TOP = 30, BOOST = 43, STAR = 37, GRAVITY = 30, HOP = 7.5, RADIUS = 1.25;
+const LAPS = 3, TOP = 30, BOOST = 43, STAR = 37, GRAVITY = 30, RADIUS = 1.25;
 export const ITEMS = {
   turbo: ['🚀', 'Turbo'], banana: ['🍌', 'Plátano'], rocket: ['🎯', 'Cohete'], shield: ['🛡️', 'Escudo'], star: ['⭐', 'Estrella'],
 };
@@ -71,7 +71,7 @@ export default {
     function phone(k) {
       const item = k.item && !k.done ? ITEMS[k.item] : null;
       ctx.view(k.id, { k: 'stick', title: title(k), kart: { status: title(k), icon: item?.[0] ?? '', name: item?.[1] ?? '' },
-        buttons: [{ id: 'drift', label: '🌀 Derrape', hold: true }, { id: 'jump', label: '⤴️ Salto' }, { id: 'item', label: '🎁 Objeto' }], bot: () => botMove(k), botEvery: .12 });
+        buttons: [{ id: 'drift', label: '🌀 Derrape', hold: true }, { id: 'item', label: '🎁 Objeto' }], bot: () => botMove(k), botEvery: .12 });
     }
 
     // bots aim a little way ahead, and use what they get
@@ -360,7 +360,6 @@ export default {
         if (!k) return;
         if (msg.stick) k.input = [clamp(+msg.stick[0] || 0, -1, 1), clamp(+msg.stick[1] || 0, -1, 1)];
         if (msg.press === 'drift') k.drifting = msg.down !== false;
-        if (msg.press === 'jump' && !k.air && k.spin <= 0 && time > 0) { k.vy = HOP; k.air = true; k.y += .05; ctx.sound('swish'); }
         if (msg.press === 'item') use(k);
       },
       tick(dt) {

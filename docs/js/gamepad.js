@@ -20,13 +20,13 @@ function within(el, e) {
   return turned() ? [dy / (r.height / 2), -dx / (r.width / 2)] : [dx / (r.width / 2), dy / (r.height / 2)];
 }
 
-const KART = { drift: 'Derrape', jump: 'Salto', item: 'Objeto' };
+const KART = { drift: 'Derrape', item: 'Objeto' };
 
 export function gamepad(main, v, io) {
   const kart = !!v.kart, tilt = kart && prefs.tilt;
-  let value = [0, 0], sent = 0, brake = false;
+  let value = [0, 0], sent = 0;
   const send = force => {
-    const out = [value[0], brake ? 1 : kart ? 0 : value[1]];
+    const out = [value[0], kart ? 0 : value[1]];
     if (force || performance.now() - sent > 50) { sent = performance.now(); io.send({ stick: out }); }
   };
 
@@ -39,7 +39,7 @@ export function gamepad(main, v, io) {
   main.innerHTML = `<div class="gamepad ${kart ? 'kart' : ''}" data-live="1">
     <header><button data-settings aria-label="Ajustes"><svg class="gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.6"/><circle cx="8" cy="16" r="2.6"/></svg></button><div class="head"></div></header>
     <div class="leftside">${left}</div>
-    <div class="buttons count${(v.buttons ?? []).length}">${(v.buttons ?? []).map(button).join('')}${kart ? '<button class="round k-brake" data-brake><small>Freno</small></button>' : ''}</div>
+    <div class="buttons count${(v.buttons ?? []).length}">${(v.buttons ?? []).map(button).join('')}</div>
   </div>`;
   orient();
   updatePad(main, v);
@@ -71,12 +71,11 @@ export function gamepad(main, v, io) {
   // no sensors yet: any touch asks for them
   if (tilt && !granted()) main.querySelector('.gamepad').addEventListener('pointerdown', () => askMotion(), { once: true });
 
-  for (const b of main.querySelectorAll('[data-p], [data-brake]')) {
-    const id = b.dataset.p, held = !id || v.buttons.find(x => x.id === id)?.hold;
+  for (const b of main.querySelectorAll('[data-p]')) {
+    const id = b.dataset.p, held = v.buttons.find(x => x.id === id)?.hold;
     const set = down => {
       b.classList.toggle('down', down);
-      if (!id) { brake = down; send(true); }
-      else if (down) io.send({ press: id, ...(held && { down: true }) });
+      if (down) io.send({ press: id, ...(held && { down: true }) });
       else if (held) io.send({ press: id, down: false });
     };
     b.onpointerdown = e => { e.preventDefault(); b.setPointerCapture(e.pointerId); buzz(20); set(true); };

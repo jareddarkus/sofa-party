@@ -20,7 +20,7 @@ function within(el, e) {
   return turned() ? [dy / (r.height / 2), -dx / (r.width / 2)] : [dx / (r.width / 2), dy / (r.height / 2)];
 }
 
-const KART = { drift: ['🌀', 'Derrape'], jump: ['⤴️', 'Salto'], item: ['🎁', 'Objeto'] };
+const KART = { drift: 'Derrape', jump: 'Salto', item: 'Objeto' };
 
 export function gamepad(main, v, io) {
   const kart = !!v.kart, tilt = kart && prefs.tilt;
@@ -34,10 +34,10 @@ export function gamepad(main, v, io) {
     : kart ? `<div class="steer" id="steer"><span>◀</span><span>▶</span><div id="knob"></div></div>`
     : `<div class="joy" id="steer"><div id="knob"></div></div>`;
   const button = (b, i) => kart
-    ? `<button class="round k-${b.id}" data-p="${b.id}"><em>${KART[b.id][0]}</em><small>${KART[b.id][1]}</small></button>`
-    : `<button class="round n${i}" data-p="${b.id}">${b.label.replace(/^(\S+) (.+)$/u, '<em>$1</em><small>$2</small>')}</button>`;
+    ? `<button class="round k-${b.id}" data-p="${b.id}"><small>${KART[b.id]}</small></button>`
+    : `<button class="round n${i}" data-p="${b.id}"><small>${b.label.replace(/^\P{L}+/u, '')}</small></button>`;
   main.innerHTML = `<div class="gamepad ${kart ? 'kart' : ''}" data-live="1">
-    <header><button data-settings aria-label="Ajustes">⚙</button><div class="head"></div></header>
+    <header><button data-settings aria-label="Ajustes"><svg class="gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.6"/><circle cx="8" cy="16" r="2.6"/></svg></button><div class="head"></div></header>
     <div class="leftside">${left}</div>
     <div class="buttons count${(v.buttons ?? []).length}">${(v.buttons ?? []).map(button).join('')}${kart ? '<button class="round k-brake" data-brake><small>Freno</small></button>' : ''}</div>
   </div>`;
@@ -88,11 +88,11 @@ export function updatePad(main, v) {
   const head = main.querySelector('.gamepad .head');
   if (!head) return;
   head.innerHTML = '';
-  head.append(Object.assign(document.createElement('h2'), { textContent: v.kart ? v.kart.status : v.title ?? '' }));
+  head.append(Object.assign(document.createElement('h2'), { textContent: (v.kart ? v.kart.status : v.title ?? '').replace(/^[^\p{L}\d¡¿]+/u, '') }));
   if (!v.kart && v.text) head.append(Object.assign(document.createElement('p'), { textContent: v.text }));
   const item = main.querySelector('.k-item');
   if (item) {
-    item.classList.toggle('full', !!v.kart.icon);
-    item.innerHTML = `<em>${v.kart.icon || '🎁'}</em><small>${v.kart.name || 'Objeto'}</small>`;
+    item.classList.toggle('full', !!v.kart.name);
+    item.innerHTML = `<small>${v.kart.name || 'Objeto'}</small>`;
   }
 }

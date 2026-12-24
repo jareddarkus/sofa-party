@@ -11,7 +11,7 @@ const card = c => c === '??' ? '<span class="playing">?</span>' : `<span class="
 function howto(main, v, io) {
   main.className = 'center enter';
   main.innerHTML = `<div class="howto"><h2>${esc(v.title)}</h2><p>Mira las instrucciones en la tele.</p></div>` + (v.ready
-    ? '<p class="waiting">✅ ¡Listo! Esperando a los demás…</p>'
+    ? '<p class="waiting">¡Listo! Esperando a los demás…</p>'
     : `<button class="primary locked" data-go disabled style="--lock:${LOCK_MS}ms">¡Vamos!</button>`);
   const go = main.querySelector('[data-go]');
   if (!go) return;
@@ -41,7 +41,7 @@ export function renderView(main, v, io) {
   else if (v.k === 'howto') howto(main, v, io);
   else if (v.k === 'home') home(main, v, io);
   else if (v.k === 'results') {
-    set(v.leader ? `<div class="opts">${v.last ? '<button class="primary" data-a="newmatch">🔄 Partida nueva</button>' : '<button class="primary" data-a="menu">➡️ Siguiente juego</button><button data-a="again">🔁 Repetir juego</button>'}<button data-a="lobby">🏠 Sala</button></div>` : '<p>Mira la tele.</p>');
+    set(v.leader ? `<div class="opts">${v.last ? '<button class="primary" data-a="newmatch">Partida nueva</button>' : '<button class="primary" data-a="menu">Siguiente juego</button><button data-a="again">Repetir juego</button>'}<button data-a="lobby">Sala</button></div>` : '<p>Mira la tele.</p>');
     main.querySelectorAll('[data-a]').forEach(b => b.onclick = () => io.act(b.dataset.a));
     pointerBar(main, io, v.leader);
   } else if (v.k === 'buttons' || v.k === 'cards') {
@@ -78,13 +78,13 @@ export function renderView(main, v, io) {
 function home(main, v, io) {
   main.className = v.leader ? '' : 'center';
   if (!v.leader) {
-    main.innerHTML = `<h1>${v.screen === 'menu' ? '🎮' : '🛋️'}</h1><h2>${v.screen === 'menu' ? 'Eligiendo juego…' : '¡Estás dentro!'}</h2><p>Mira la tele.</p><button data-a="wave">🙌 Saludar</button>`;
+    main.innerHTML = `<h2>${v.screen === 'menu' ? 'Eligiendo juego…' : '¡Estás dentro!'}</h2><p>Mira la tele.</p><button data-a="wave">Saludar</button>`;
   } else if (v.screen === 'menu') {
-    main.innerHTML = `<div class="titlebar"><button data-a="lobby">⬅ Sala</button><h2>Elige juego 👑</h2></div>
+    main.innerHTML = `<div class="titlebar"><button data-a="lobby">Sala</button><h2>Elige juego</h2></div>
       <div class="shelf">${v.games.map(g => `<button data-a="play" data-arg="${g.id}"><span style="background-image:url(assets/how/${g.id}.jpg)"></span><b>${esc(g.name)}</b></button>`).join('')}</div>`;
   } else {
-    main.innerHTML = `<h2>Mandas tú 👑</h2><button class="primary hero" data-a="menu"><em>🎮</em>Elegir juego</button>
-      <div class="tiles"><button data-a="bot"><em>🤖</em>Añadir bot</button><button data-a="unbot"><em>➖</em>Quitar bot</button><button data-a="wave"><em>🙌</em>Saludar</button></div>`;
+    main.innerHTML = `<h2>Mandas tú</h2><button class="primary hero" data-a="menu">Elegir juego</button>
+      <div class="tiles"><button data-a="bot">Añadir bot</button><button data-a="unbot">Quitar bot</button><button data-a="wave">Saludar</button></div>`;
   }
   main.dataset.sig = '';
   main.querySelectorAll('[data-a]').forEach(b => b.onclick = () => io.act(b.dataset.a, b.dataset.arg));
@@ -95,7 +95,7 @@ function drawing(main, set, io) {
   const colors = ['#222222', '#ef6f6c', '#f6a04d', '#f7d154', '#5aa84f', '#4f8fe0', '#8d7bd6', '#8a5a44', '#ffffff'];
   set(`<canvas id="drawpad" width="800" height="600"></canvas>
     <div class="palette">${colors.map(c => `<button class="swatch" data-c="${c}" style="background:${c}"></button>`).join('')}</div>
-    <div class="palette"><button data-w="4">Fino</button><button data-w="10">Medio</button><button data-w="26">Gordo</button><button data-x="clear">🗑️ Borrar</button></div>`);
+    <div class="palette"><button data-w="4">Fino</button><button data-w="10">Medio</button><button data-w="26">Gordo</button><button data-x="clear">Borrar</button></div>`);
   const canvas = main.querySelector('#drawpad'), g = canvas.getContext('2d');
   let color = colors[0], width = 10, points = null, sent = 0;
   const at = e => { const r = canvas.getBoundingClientRect(); return [+((e.clientX - r.left) / r.width).toFixed(3), +((e.clientY - r.top) / r.height).toFixed(3)]; };
@@ -123,7 +123,7 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // hold: true = hold the pad, swing, let go (bowling, golf-like). false = just swing at the right moment.
 function swing(main, set, v, io) {
-  set(`${!granted() ? '<button id="mo" class="primary">📱 Usar el movimiento del móvil</button>' : ''}
+  set(`${!granted() ? '<button id="mo" class="primary">Usar el movimiento del móvil</button>' : ''}
     <div class="pad" id="pad"><span>${v.hold ? 'Mantén el dedo aquí, haz el gesto y suelta<br><small>o desliza hacia arriba</small>' : '¡Mueve el móvil como una raqueta!<br><small>o desliza el dedo</small>'}</span></div>`);
   const pad = main.querySelector('#pad');
   main.querySelector('#mo')?.addEventListener('click', async e => { if (await askMotion()) e.target.remove(); else e.target.textContent = 'Sin sensor: desliza el dedo'; });
@@ -166,7 +166,7 @@ function swing(main, set, v, io) {
 }
 
 function aim(main, set, io) {
-  set('<div class="pad" id="pad"><span>Toca y arrastra para apuntar.<br>Cuanto más aguantes, más tensas.<br>Suelta para disparar 🏹</span></div>');
+  set('<div class="pad" id="pad"><span>Toca y arrastra para apuntar.<br>Cuanto más aguantes, más tensas.<br>Suelta para disparar</span></div>');
   const pad = main.querySelector('#pad');
   let start = null, sent = 0;
   const at = e => ({ x: clamp((e.clientX - start.x) / 160, -1, 1), y: clamp((start.y - e.clientY) / 160, -1, 1) });

@@ -278,7 +278,7 @@ function refresh() {
   drawSeries();
   $('#players').innerHTML = Array.from({ length: 8 }, (_, i) => {
     const p = players[i];
-    return p ? `<span class="seat ${p.connected ? '' : 'off'}" style="--c:${p.color}"><em>${i + 1}</em>${p.id === leader() ? '👑 ' : ''}${esc(p.name)}</span>` : `<span class="seat empty"><em>${i + 1}</em></span>`;
+    return p ? `<span class="seat ${p.connected ? '' : 'off'}" style="--c:${p.color}"><em>${i + 1}</em>${esc(p.name)}</span>` : `<span class="seat empty"><em>${i + 1}</em></span>`;
   }).join('');
   if (screen === 'lobby' && !demo) lobbyCrowd();
   if (screen !== 'playing') players.forEach(sendHome);
@@ -477,7 +477,7 @@ function finish({ winners, scores, title, ranking: order }) {
   const gained = award(ranking, winners, scores, order);
   const last = series.played >= GAMES_PER_MATCH;
   const table = standings(), best = table.filter(p => series.totals[p.id] === series.totals[table[0]?.id]);
-  const summary = last ? `🏆 ¡${best.map(p => p.name).join(' y ')} gana la partida!` : `Partida: ${series.played} de ${GAMES_PER_MATCH} juegos`;
+  const summary = last ? `¡${best.map(p => p.name).join(' y ')} gana la partida!` : `Partida: ${series.played} de ${GAMES_PER_MATCH} juegos`;
   audio.sfx(winners.length ? 'win' : 'bell');
   react(winners.length ? 'win' : 'fall');
   match = null;
@@ -510,7 +510,7 @@ function finish({ winners, scores, title, ranking: order }) {
     if (last) confetti(160);                        // only when the whole match is over
     $('#results').innerHTML = `<div class="big">${esc(headline)}</div><p class="sub">${esc(summary)}</p>
       <table>${table.map((p, i) => `<tr><td>${i + 1}</td><td><span style="background:${p.color}"></span>${esc(p.name)}</td><td class="gain">${p.id in gained ? `+${gained[p.id]}` : ''}</td><td>${series.totals[p.id]}</td></tr>`).join('')}</table>
-      ${last ? '<button class="primary" data-act="newmatch">🔄 Partida nueva</button>' : '<button class="primary" data-act="menu">➡️ Siguiente juego</button><button data-act="again">🔁 Repetir juego</button>'}<button data-act="lobby">🏠 Sala</button>`;
+      ${last ? '<button class="primary" data-act="newmatch">Partida nueva</button>' : '<button class="primary" data-act="menu">Siguiente juego</button><button data-act="again">Repetir juego</button>'}<button data-act="lobby">Sala</button>`;
     $('#sketch').classList.add('hidden');
     $('#hud').innerHTML = '';
     $('#banner').classList.add('hidden');
@@ -554,30 +554,30 @@ const cursors = createCursors($('#cursors'), (id, target) => {
 
 // ---------- DOM ----------
 const shown = id => id !== 'creatures' || settings.creatures;
-const gameButton = (g, i) => `<button style="--i:${i}" data-act="play" data-arg="${g.id}"><span class="shot" style="background-image:url(assets/how/${g.id}.jpg)"><i>${g.icon}</i></span><b>${g.name}</b><small>${g.blurb}</small></button>`;
+const gameButton = (g, i) => `<button style="--i:${i}" data-act="play" data-arg="${g.id}"><span class="shot" style="background-image:url(assets/how/${g.id}.jpg)"></span><b>${g.name}</b></button>`;
 let tab = 0;
 // one category at a time, so nothing is crowded
 function drawMenu() {
   const groups = GROUPS.map(([name, ids]) => [name, ids.filter(shown)]).filter(g => g[1].length);
   tab = Math.min(tab, groups.length - 1);
-  $('#tabs').innerHTML = groups.map(([name], i) => `<button data-act="tab" data-arg="${i}" aria-pressed="${i === tab}">${name}</button>`).join('');
+  $('#tabs').innerHTML = groups.map(([name], i) => `<button data-act="tab" data-arg="${i}" aria-pressed="${i === tab}">${name.replace(/^[^\p{L}]+/u, '')}</button>`).join('');
   $('#games').innerHTML = groups[tab][1].map((id, i) => gameButton(GAMES.find(g => g.id === id), i)).join('');
 }
 drawMenu();
 
 // ---------- settings ----------
-const volumeRow = (key, name) => `<div class="row"><b>${name}</b><span><button data-act="set" data-arg="${key}:-1">➖</button><i>${'▮'.repeat(settings[key])}${'▯'.repeat(10 - settings[key])}</i><button data-act="set" data-arg="${key}:1">➕</button></span></div>`;
+const volumeRow = (key, name) => `<div class="row"><b>${name}</b><span><button data-act="set" data-arg="${key}:-1">−</button><i>${'▮'.repeat(settings[key])}${'▯'.repeat(10 - settings[key])}</i><button data-act="set" data-arg="${key}:1">+</button></span></div>`;
 const choiceRow = (key, name, off, on) => `<div class="row"><b>${name}</b><span><button data-act="set" data-arg="${key}:0" aria-pressed="${!settings[key]}">${off}</button><button data-act="set" data-arg="${key}:1" aria-pressed="${settings[key]}">${on}</button></span></div>`;
 const songName = song => song ? song.split('-').map(w => w[0].toUpperCase() + w.slice(1)).join(' ') : 'Variada';
-const songRow = () => `<div class="row"><b>🎶 Canción</b><span><button data-act="set" data-arg="song:-1">◀</button><i class="song">${songName(settings.song)}</i><button data-act="set" data-arg="song:1">▶</button></span></div>`;
+const songRow = () => `<div class="row"><b>Canción</b><span><button data-act="set" data-arg="song:-1">◀</button><i class="song">${songName(settings.song)}</i><button data-act="set" data-arg="song:1">▶</button></span></div>`;
 function drawSettings() {
-  $('#settings').innerHTML = `<div class="big">⚙️ Ajustes</div>${volumeRow('music', '🎵 Música')}${volumeRow('sfx', '🔔 Efectos')}
+  $('#settings').innerHTML = `<div class="big">Ajustes</div>${volumeRow('music', 'Música')}${volumeRow('sfx', 'Efectos')}
     ${songRow()}
-    ${choiceRow('tabler', '✨ Iconos', 'Emojis', 'Tabler')}
-    ${choiceRow('spanish', '🌐 Idioma', 'English', 'Español')}
-    ${choiceRow('night', '🌙 Modo noche', 'Día', 'Noche')}
-    ${choiceRow('chess3d', '♟️ Ajedrez', 'Fichas redondas', 'Piezas 3D')}${choiceRow('creatures', '🐲 Bichos', 'Oculto', 'Visible')}
-    <button data-act="full">⛶ Pantalla completa</button> <button data-act="newmatch">🔄 Empezar partida nueva</button> <button class="primary" data-act="settings">Cerrar</button>`;
+    ${choiceRow('tabler', 'Iconos', 'Emojis', 'Tabler')}
+    ${choiceRow('spanish', 'Idioma', 'English', 'Español')}
+    ${choiceRow('night', 'Modo noche', 'Día', 'Noche')}
+    ${choiceRow('chess3d', 'Ajedrez', 'Fichas redondas', 'Piezas 3D')}${choiceRow('creatures', 'Bichos', 'Oculto', 'Visible')}
+    <button data-act="full">Pantalla completa</button> <button data-act="newmatch">Empezar partida nueva</button> <button class="primary" data-act="settings">Cerrar</button>`;
 }
 function setting(arg) {
   const [key, v] = arg.split(':');

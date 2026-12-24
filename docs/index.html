@@ -180,6 +180,7 @@
   #loading i{display:block;height:100%;border-radius:999px;transform-origin:left;transform:scaleX(0);transition:transform .3s;background:linear-gradient(90deg,#f5a524,#ff4f9d)}
   #loading p{margin:0;font-size:22px;display:flex;gap:.5em}
 </style>
+<link rel="stylesheet" href="minimal.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head>
 <body>
@@ -195,8 +196,8 @@
       <div><small>Escanea para jugar</small><div id="code"></div><small id="url"></small></div>
     </div>
     <div id="players"></div>
-    <button class="primary wide" data-act="menu">🎮 Elegir juego</button>
-    <div class="pair"><button data-act="bot">🤖 Añadir bot</button><button data-act="unbot">➖ Quitar bot</button></div>
+    <button class="primary wide" data-act="menu">Elegir juego</button>
+    <div class="pair"><button data-act="bot">Añadir bot</button><button data-act="unbot">Quitar bot</button></div>
   </div>
   <div id="menu" class="card hidden"><header><h2>¿A qué jugamos?</h2><div id="series"></div></header><nav id="tabs"></nav><div id="games"></div><p class="credits">Música: Kevin MacLeod (incompetech.com), CC BY 4.0 · Modelos: KayKit, Quaternius y Kenney · Texturas: ambientCG · Público: Mixkit</p></div>
   <div id="banner" class="card hidden"></div>
@@ -207,11 +208,11 @@
   <div id="cursors"></div>
   <div id="fx"></div>
   <div id="top">
-    <button data-act="back" class="hidden" id="back">⬅ Salir</button>
-    <button data-act="settings" aria-label="Ajustes">⚙️</button>
+    <button data-act="back" class="hidden" id="back">Salir</button>
+    <button data-act="settings" aria-label="Ajustes"><svg class="gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.6"/><circle cx="8" cy="16" r="2.6"/></svg></button>
   </div>
 </div>
-<div id="splash"><h1 class="logo"></h1><button class="primary" style="font-size:2em">▶ Empezar la fiesta</button></div>
+<div id="splash"><h1 class="logo"></h1><button class="primary" style="font-size:2em">Empezar la fiesta</button></div>
 <script type="module" src="js/tv.js"></script>
 </body>
 </html>

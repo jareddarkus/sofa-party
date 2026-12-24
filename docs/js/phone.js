@@ -35,7 +35,7 @@ const $ = s => main.querySelector(s);
 function header() {
   document.getElementById('who').textContent = me.name && joined ? me.name : 'WeParty!';
   document.body.style.setProperty('--me', color || '#eadfc8');
-  document.getElementById('tools').innerHTML = !joined || editing ? '' : '<button data-settings aria-label="Ajustes">⚙</button>';
+  document.getElementById('tools').innerHTML = !joined || editing ? '' : '<button data-settings aria-label="Ajustes"><svg class="gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.6"/><circle cx="8" cy="16" r="2.6"/></svg></button>';
 }
 
 // the phone's own settings: opened from the header, or from the corner of the controller
@@ -45,11 +45,11 @@ function settingsSheet() {
   sheet.className = 'sheet';
   const draw = () => {
     const row = (key, name, off, on) => `<div class="row"><b>${name}</b><span><button data-set="${key}:" aria-pressed="${!prefs[key]}">${off}</button><button data-set="${key}:1" aria-pressed="${prefs[key]}">${on}</button></span></div>`;
-    sheet.innerHTML = `<div class="card"><h2>⚙ Ajustes</h2>
-      ${row('tilt', '🏎️ Volante', 'Palanca', 'Giroscopio')}
-      ${row('buzz', '🔔 Vibración', 'No', 'Sí')}
-      ${playing ? '' : '<button data-do="edit">👕 Cambiar personaje</button>'}
-      ${leader && playing ? '<button class="warn" data-do="quit">✖ Salir del juego</button>' : ''}
+    sheet.innerHTML = `<div class="card"><h2>Ajustes</h2>
+      ${row('tilt', 'Volante', 'Palanca', 'Giroscopio')}
+      ${row('buzz', 'Vibración', 'No', 'Sí')}
+      ${playing ? '' : '<button data-do="edit">Cambiar personaje</button>'}
+      ${leader && playing ? '<button class="warn" data-do="quit">Salir del juego</button>' : ''}
       <button class="primary" data-do="close">Cerrar</button></div>`;
   };
   sheet.onclick = async e => {
@@ -94,7 +94,7 @@ const mine = look => look && PEOPLE.includes(look.id) ? preset(look.id) : null;
 function account() {
   // a page that reloads itself in the middle of the party goes straight back in
   if (sessionStorage.in === code && me.name && mine(me.look)) return connect();
-  screen(`<h1>¡Hola! 👋</h1>
+  screen(`<h1>¡Hola!</h1>
     <input id="nick" type="search" enterkeyhint="go" maxlength="14" placeholder="Tu apodo" autocomplete="off" autocorrect="off" spellcheck="false" style="text-align:center;font-size:22px;-webkit-appearance:none;appearance:none">
     <button class="primary big" id="in">Entrar</button>`);
   main.className = '';                 // at the top, so the keyboard never covers the button
@@ -160,7 +160,7 @@ function connect() {
   header();
   waiting();
   conn = joinRoom(code, pid, {
-    onHost: up => up ? hello() : editing || screen('<h2>📺 La tele se ha desconectado</h2><p>Ábrela otra vez y volverás solo.</p>'),
+    onHost: up => up ? hello() : editing || screen('<h2>La tele se ha desconectado</h2><p>Ábrela otra vez y volverás solo.</p>'),
     onStatus: up => { if (!up && !editing) screen('<h2>Reconectando…</h2>'); },
     onData: d => {
       if (d.hi) hello();

@@ -10,7 +10,7 @@ export function wardrobe(main, start, done) {
     <div id="stage"><button id="prev" class="arrow" aria-label="Anterior">◀</button><canvas id="preview"></canvas><button id="next" class="arrow" aria-label="Siguiente">▶</button></div>
     <div id="who-is"><b></b><span></span></div>
     <div id="pips"></div>
-    <button class="primary big" id="ready">✔ ¡Soy yo!</button>`;
+    <button class="primary big" id="ready">¡Soy yo!</button>`;
 
   const canvas = main.querySelector('#preview');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
@@ -44,7 +44,7 @@ export function wardrobe(main, start, done) {
   function draw() {
     const { name, woman } = about(id);
     main.querySelector('#who-is b').textContent = name;
-    main.querySelector('#who-is span').textContent = woman ? '♀ Chica' : '♂ Chico';
+    main.querySelector('#who-is span').textContent = woman ? 'Chica' : 'Chico';
     main.querySelector('#who-is').className = woman ? 'she' : 'he';
     main.querySelector('#pips').replaceChildren(...free().map(other => Object.assign(document.createElement('i'), { className: other === id ? 'on' : '' })));
   }

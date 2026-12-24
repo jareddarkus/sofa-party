@@ -1,0 +1,113 @@
+/* The look: white, one dark ink, one blue. No outlines, no raised buttons, room to breathe. */
+:root{--ink:#17181c;--paper:#fff;--line:#ececf0;--soft:#f3f3f6;--mute:#8b8d98;--blue:#2f6fe4;--green:#17181c}
+body{background:#fafafb;font-family:ui-rounded,"SF Pro Rounded","Nunito","Segoe UI",system-ui,sans-serif}
+button{border:0;box-shadow:none;background:var(--soft);font-weight:700;border-radius:14px;transition:transform .1s,opacity .2s}
+button:active{transform:scale(.97);box-shadow:none}
+button.primary{background:var(--ink);color:#fff}
+button.warn{background:#fdecec;color:#c83434}
+button[aria-pressed=true]{background:var(--ink);color:#fff}
+input{border:0;background:var(--soft);border-radius:14px}
+input:focus{outline:2px solid var(--ink)}
+.card{background:#fff;border:0;border-radius:24px;box-shadow:0 10px 40px rgba(15,16,30,.16)}
+.gear{width:1.4em;height:1.4em;vertical-align:middle;pointer-events:none}
+h1,h2,h3{letter-spacing:-.02em}
+
+/* ----- television ----- */
+#lobby{width:21em;left:3vw;padding:2em;gap:1.4em;align-items:center;border-radius:28px}
+#lobby h1.logo svg{height:1.5em}
+#lobby .join{display:flex;flex-direction:column;gap:.6em;text-align:center}
+#lobby #qr{width:11em}
+#lobby .join small{display:none}
+#lobby #code{font-size:1.9em;letter-spacing:.35em;margin-right:-.35em}
+#lobby #players{display:flex;flex-wrap:wrap;justify-content:center;gap:.5em;width:100%}
+#lobby #players:not(:has(.seat:not(.empty))){display:none}
+.seat.empty{display:none}
+.seat{background:var(--soft);height:2.4em}
+.seat em{width:.8em;height:.8em;font-size:1em;color:transparent;margin-left:.5em;overflow:hidden}
+#lobby>button{align-self:stretch}
+button.wide{font-size:1.2em;padding:.8em}
+#lobby .pair{display:flex;justify-content:center;gap:1.4em}
+#lobby .pair button{background:none;color:var(--mute);font-size:.9em;padding:0}
+#menu{padding:2em 2.4em;border-radius:28px}
+#menu h2{font-size:1.7em}
+#tabs{display:flex;gap:.4em}
+#tabs button{background:none;color:var(--mute);padding:.5em 1.1em}
+#tabs button[aria-pressed=true]{background:var(--ink);color:#fff}
+.steps-dots i.full{background:var(--ink)}
+#games{gap:1.4em}
+#games button{background:none;box-shadow:none;padding:0;border-radius:18px;gap:.5em}
+#games button:hover{rotate:none;scale:1.03}
+#games .shot{height:17vh;border-radius:18px;margin:0}
+#games button b{font-size:1.05em;padding:0;font-weight:700}
+#menu .credits{opacity:.35;font-size:.55em}
+#top button{background:#fff;min-width:3em;height:3em;box-shadow:0 4px 18px rgba(15,16,30,.14)}
+#settings{width:min(30em,94vw);padding:2em}
+#settings .big{font-size:1.4em;margin-bottom:.6em}
+#settings .row{background:none;border-radius:0;border-bottom:1px solid var(--line);margin:0;padding:.55em 0}
+#settings .row b{font-weight:700}
+#settings .row i{color:var(--ink)}
+#settings>button{margin-top:1.2em}
+#settings button{font-size:.9em;padding:.45em .9em}
+#results{width:22em;gap:1em}
+#results td{background:none;border-radius:0;border-bottom:1px solid var(--line)}
+#results table{border-spacing:0;border-collapse:collapse}
+#how,#banner,.panel{border:0;border-radius:24px}
+.pill,.tally,.ktrack{border:0}
+.answers div{border-radius:12px}
+
+/* ----- phone ----- */
+#app>header{background:none;border:0;padding:14px 18px 4px;font-size:15px;color:var(--mute)}
+#app>header button{background:none;padding:6px;color:var(--ink)}
+#app header #who{display:flex;align-items:center;gap:8px}
+#app header #who::before{content:'';width:10px;height:10px;border-radius:50%;background:var(--me,var(--ink))}
+#app main{padding:18px 20px;gap:14px}
+#app h1{font-size:28px}
+#app h2{font-size:22px;font-weight:800}
+#app main p{color:var(--mute)}
+#app input#nick{font-size:22px;padding:.8em}
+button.big{font-size:18px;padding:1em;border-radius:16px}
+.opts button{font-size:18px;border-radius:16px;padding:1em}
+.hero{flex:none;min-height:0;box-shadow:none;border-radius:20px;font-size:20px;padding:1.6em}
+.tiles{display:flex;justify-content:center;gap:26px}
+.tiles button{aspect-ratio:auto;background:none;padding:6px 0;color:var(--mute);font-size:15px}
+.titlebar button{background:none;padding:0;color:var(--mute)}
+.titlebar h2{text-align:right}
+.shelf{gap:18px 14px}
+.shelf button{background:none;box-shadow:none;border-radius:0;gap:8px}
+.shelf span{border-radius:16px}
+.shelf b{min-height:0;font-weight:700;font-size:14px}
+.pointerbar{display:flex;flex-direction:row;gap:8px;border:0;background:none;padding:8px 0;bottom:-18px}
+.pointerbar>b{display:none}
+.pointerbar button{flex:none;padding:0 16px;min-height:52px}
+.pointerbar button[data-centre]{background:var(--soft);color:var(--mute)}
+.pointerbar button:only-of-type{grid-column:auto}
+.trackpad{flex:1;min-width:0;min-height:52px;border:0;background:var(--soft);color:var(--mute);border-radius:14px;font-weight:700}
+.pad{border:0;background:var(--soft);border-radius:24px;color:var(--mute);font-size:18px}
+.pad.active{background:#ffe9a8}
+#drawpad{border:1px solid var(--line)}
+#stage .arrow{background:none;width:44px;height:44px;color:var(--mute)}
+#who-is span{display:none}
+#pips i{width:7px;height:7px}
+.grid button{background:var(--soft);border:0}
+.sheet{align-items:end;padding:0;background:rgba(10,10,18,.4)}
+.sheet .card{max-width:520px;border-radius:24px 24px 0 0;padding:22px;box-shadow:none}
+
+/* ----- controller ----- */
+.gamepad{background:#111216;border:0;border-top:0}
+.gamepad>header button{background:none;color:#fff;opacity:.5}
+.gamepad .head h2{font-size:15px;font-weight:700;opacity:.55}
+.gamepad .head p{display:none}
+.joy{border:0;background:#1d1f26}
+.steer{border:0;background:#1d1f26;height:min(34cqh,120px)}
+.steer span{font-size:18px;opacity:.25}
+#knob{background:#fff;box-shadow:none}
+#rim{border-width:6px;box-shadow:none}
+#rim::before{height:4%;top:48%}
+.round{border:0;box-shadow:none;background:#23252e;color:#fff}
+.round small{font-size:calc(var(--size)*.15);text-transform:none;letter-spacing:0;font-weight:800}
+.round.down,.round:active{transform:scale(.93);box-shadow:none;background:#3a3d4a;filter:none}
+.count1 .round,.count2 .n0,.count3 .n0,.kart .k-drift{background:var(--me,var(--blue))}
+.count2 .n1,.count3 .n1,.count3 .n2,.kart .k-item,.kart .k-jump,.kart .k-brake{background:#23252e}
+.count1 .round.down,.count2 .n0.down,.count3 .n0.down,.kart .k-drift.down{filter:brightness(1.25);background:var(--me,var(--blue))}
+.kart .k-item.full{background:#fff;color:#111216;animation:none}
+.kart .k-brake{color:#ff8a8a}

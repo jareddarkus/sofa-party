@@ -48,11 +48,11 @@ export function pointerBar(main, link, leader) {
   live = true;
   const bar = document.createElement('div');
   bar.className = 'pointerbar';
-  bar.innerHTML = `<b>Puntero para la tele</b><div class="trackpad">🪄 ${needsAsking() && !listening ? 'Toca para apuntar' : 'Apunta o arrastra'}</div>
-    <button data-centre>🎯 Centrar</button>${leader ? '<button class="primary" data-press>👆 Pulsar</button>' : ''}`;
+  bar.innerHTML = `<b>Puntero para la tele</b><div class="trackpad">${needsAsking() && !listening ? 'Toca para apuntar' : 'Apunta o arrastra'}</div>
+    <button data-centre>Centrar</button>${leader ? '<button class="primary" data-press>Pulsar</button>' : ''}`;
   main.append(bar);
   const pad = bar.querySelector('.trackpad');
-  onGranted(() => { listen(); if (pad.isConnected) pad.textContent = '🪄 Apunta o arrastra'; });
+  onGranted(() => { listen(); if (pad.isConnected) pad.textContent = 'Apunta o arrastra'; });
   let drag = null;
   pad.onpointerdown = e => { pad.setPointerCapture(e.pointerId); drag = [e.clientX, e.clientY]; };
   pad.onpointermove = e => {

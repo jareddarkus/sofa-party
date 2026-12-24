@@ -76,7 +76,7 @@ export default {
       waiting = false;
       ctx.cancel(timer);
       const s = players[turn], power = clamp(+swing.power || .5, .1, 1);
-      s.actor.play('Throw', true, 1);
+      s.actor.play('Bowl', true, 1);
       const x = clamp((+swing.dir || 0) * .5, -.8, .8);
       ctx.wait(.35, () => {
         rolling = { x, z: START, vx: clamp(+swing.dir || 0, -1, 1) * .7 + (ctx.rng() - .5) * .2, vz: -(8 + power * 9), curve: clamp(+swing.spin || 0, -1, 1) * 2.2, gutter: false, time: 0 };

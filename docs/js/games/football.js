@@ -110,7 +110,7 @@ export default {
           c.z = clamp(c.z + c.vz * dt, -D + PR, D - PR);
         }
         for (let i = 0; i < players.length; i++) for (let j = i + 1; j < players.length; j++) bump(players[i], players[j], .5, PR * 2);
-        for (const c of players) if (bump(c, b, .4, PR + BR) && c.dash > 0) { b.vx += c.vx * .5; b.vz += c.vz * .5; c.dash = 0; ctx.sound('hit'); }
+        for (const c of players) if (bump(c, b, .4, PR + BR) && c.dash > 0) { b.vx += c.vx * .5; b.vz += c.vz * .5; c.dash = 0; ctx.sound('hit'); for (const o of players) if (o !== c && Math.hypot(o.x - b.x, o.z - b.z) < PR + BR + .3) o.actor.play('Hit', true, .5); }
         const speed = Math.hypot(b.vx, b.vz);
         if (speed > 15) { b.vx *= 15 / speed; b.vz *= 15 / speed; }
         b.x += b.vx * dt; b.z += b.vz * dt;

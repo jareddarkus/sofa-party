@@ -1,6 +1,6 @@
 // The TV: owns the room, the 3D screen, the menu and the running game.
 import { Stage, THREE } from './stage.js';
-import { createAvatar, randomLook, loadFile, FILES } from './avatar.js';
+import { createAvatar, randomLook, preload } from './avatar.js';
 import { createMatch } from './engine.js';
 import { hostRoom } from './net.js';
 import { PLAYER_COLORS } from './config.js';
@@ -352,7 +352,7 @@ $('#url').textContent = new URL('p.html', location.href).href.replace(/^https?:\
 $('#code').textContent = code;
 
 goLobby();
-for (const f of FILES) loadFile(f).catch(e => console.warn('model', f, e));
+preload().catch(e => console.warn('models', e));
 for (let i = 0; i < +(params.get('bots') ?? 0); i++) addBot();
 
 let last = performance.now();

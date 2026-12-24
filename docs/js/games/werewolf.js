@@ -29,8 +29,10 @@ export default {
     folk.forEach((f, i) => {
       const a = i / n * Math.PI * 2 + Math.PI / 2 + Math.PI / n;
       f.actor = ctx.stage.actor(f.p);
-      f.actor.idle = 'Sit_Floor_Idle';
-      f.actor.place(Math.cos(a) * 4.4, 0, Math.sin(a) * 3.4).face(0, 0).play('Sit_Floor_Idle');
+      f.actor.idle = 'Sit_Chair_Idle';
+      f.actor.place(Math.cos(a) * 4.4, 0, Math.sin(a) * 3.4).face(0, 0).play('Sit_Chair_Idle');
+      const sx = Math.cos(a) * 4.4, sz = Math.sin(a) * 3.4, back = 1 + .5 / Math.hypot(sx, sz);
+      ctx.stage.add(cyl(.45, .52, .52, '#9b6b43', sx * back, .26, sz * back));      // a log to sit on
       nameTag(ctx, f.actor);
     });
     ctx.stage.camera([0, 7.5, 12], [0, .8, 0], true);
@@ -137,7 +139,7 @@ export default {
 
     function dawn() {
       const dead = [victim, poisoned].filter(Boolean);
-      folk.filter(f => f.alive).forEach(f => f.actor.play('Sit_Floor_Idle'));
+      folk.filter(f => f.alive).forEach(f => f.actor.play('Sit_Chair_Idle'));
       dead.forEach(kill);
       const text = dead.length ? `Han muerto: ${dead.map(f => `${f.p.name} (${ROLES[f.role][0]})`).join(' y ')}` : '¡Nadie ha muerto esta noche!';
       ctx.sound(dead.length ? 'bad' : 'good');

@@ -215,13 +215,14 @@ export default {
         for (const c of chefs) {
           const [ix, iz] = c.input, speed = 5;
           const moving = Math.hypot(ix, iz) > .15;
+          const pose = c.held ? (moving ? 'Carry_Run' : 'Carry_Walk') : moving ? 'Running_A' : 'Idle';
           if (moving) {
             c.x = clamp(c.x + ix * speed * dt, -W + .8, W - .8);
             c.z = clamp(c.z + iz * speed * dt, -D + .85, D - .85);
             if (Math.abs(c.x) < 1.6 && Math.abs(c.z - .2) < .85) c.z = c.z > .2 ? 1.05 : -.65;      // the middle island
             c.actor.group.rotation.y = Math.atan2(ix, iz);
           }
-          if (moving !== c.moving) { c.moving = moving; c.actor.play(moving ? 'Running_A' : 'Idle'); }
+          if (pose !== c.pose && !(c.actor.busy > 0 && !moving)) { c.pose = pose; c.actor.play(pose); if (c.held && !moving) c.actor.avatar?.play('Idle'); }
           c.actor.group.position.set(c.x, 0, c.z);
         }
         if (Math.ceil(left) !== before) hud();

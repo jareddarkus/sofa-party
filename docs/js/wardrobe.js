@@ -1,10 +1,13 @@
 // Character editor on the phone, with a live 3D preview.
 import * as THREE from '../vendor/three.module.js';
-import { createAvatar, FILES, NAMES, SLOTS, COLORS, SKINS, PAINT, optionsFor, preset, randomLook } from './avatar.js';
+import { createAvatar, PEOPLE, NAMES, SLOTS, COLORS, SKINS, PAINT, MOUTHS, NOSES, preset, randomLook } from './avatar.js';
 
 export function wardrobe(main, start, done) {
   let look = structuredClone(start.look);
+  if (!PEOPLE.includes(look.head) || !PEOPLE.includes(look.body)) look = randomLook();   // saved by an older version
   look.colors ??= {};
+  look.mouth ??= 'smile';
+  look.nose ??= 'button';
   main.innerHTML = `<input id="name" maxlength="14" placeholder="Tu nombre">
     <canvas id="preview"></canvas>
     <div id="rows" style="flex:1;overflow-y:auto;min-height:0"></div>
@@ -65,8 +68,10 @@ export function wardrobe(main, start, done) {
     const scroll = rows.scrollTop;
     const sideways = [...rows.children].map(r => r.scrollLeft);
     rows.replaceChildren(
-      row('Personaje', [pill('🎲', false, () => look = randomLook()), ...FILES.map(f => pill(NAMES[f], false, () => look = preset(f)))]),
-      ...Object.entries(SLOTS).map(([slot, title]) => row(title, optionsFor(slot).map(f => pill(NAMES[f], look[slot] === f, () => look[slot] = f)))),
+      row('Personaje', [pill('🎲 Al azar', false, () => look = randomLook()), ...PEOPLE.map(f => pill(NAMES[f], look.head === f && look.body === f, () => look = { ...preset(f), colors: { ...look.colors }, mouth: look.mouth, nose: look.nose, height: look.height, width: look.width }))]),
+      ...Object.entries(SLOTS).map(([slot, title]) => row(title, PEOPLE.map(f => pill(NAMES[f], look[slot] === f, () => look[slot] = f)))),
+      row('Boca', Object.entries(MOUTHS).map(([k, n]) => pill(n, look.mouth === k, () => look.mouth = k))),
+      row('Nariz', Object.entries(NOSES).map(([k, n]) => pill(n, look.nose === k, () => look.nose = k))),
       ...Object.entries(PAINT).map(([k, title]) => row(title + ' 🎨', [
         pill('Original', !look.colors[k], () => delete look.colors[k]),
         ...(k === 'skin' ? SKINS : COLORS).map(hex => {

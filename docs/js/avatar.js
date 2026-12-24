@@ -1,119 +1,90 @@
-// Builds a player character out of the original KayKit pieces. Models are never edited: pieces are
-// shown or hidden, and colours are changed while drawing.
+// Player characters: Quaternius "Ultimate Animated Character Pack" (CC0). Every person is split into a head
+// (hair, hat, face) and a body (outfit) on one shared skeleton, so any head goes with any outfit.
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 import { clone } from '../vendor/addons/utils/SkeletonUtils.js';
 
-export const FILES = ['Knight', 'Barbarian', 'Mage', 'Rogue', 'Rogue_Hooded', 'Skeleton_Warrior', 'Skeleton_Mage', 'Skeleton_Rogue', 'Skeleton_Minion'];
-export const NAMES = { Knight: 'Caballero', Barbarian: 'Bárbaro', Mage: 'Mago', Rogue: 'Pícara', Rogue_Hooded: 'Encapuchada',
-  Skeleton_Warrior: 'Esq. guerrero', Skeleton_Mage: 'Esq. mago', Skeleton_Rogue: 'Esq. pícaro', Skeleton_Minion: 'Esqueleto', none: 'Nada' };
-export const SLOTS = { head: 'Cabeza', hat: 'Gorro', body: 'Ropa', arms: 'Brazos', legs: 'Piernas', cape: 'Capa' };
-export const COLORS = ['ef6f6c', 'f6a04d', 'f7d154', '8cc66d', '4fb7a5', '6ab6e8', '4f6d9a', '8d7bd6', 'ee8fb7', 'f4ead9', '8a8f98', '3a3a44', '8a5a44'];
-export const SKINS = ['ffe0c4', 'f0b491', 'd39067', 'a96b45', '7a4a30', '9ed48a', '9fc3f0'];
-export const PAINT = { skin: 'Piel', hair: 'Pelo', eyes: 'Ojos', hat: 'Gorro', body: 'Ropa', body2: 'Ropa 2', arms: 'Brazos', legs: 'Piernas', cape: 'Capa' };
+const PAIRS = [['Casual', 'Informal'], ['Casual2', 'Deportivo'], ['Casual3', 'Veraniego'], ['Suit', 'Traje'], ['OldClassy', 'Elegante'], ['Chef', 'Chef'],
+  ['Doctor_Young', 'Médico'], ['Doctor_Old', 'Médico mayor'], ['Worker', 'Obrero'], ['Cowboy', 'Vaquero'], ['Kimono', 'Kimono'], ['Pirate', 'Pirata'],
+  ['Ninja', 'Ninja'], ['Ninja_Sand', 'Ninja del desierto'], ['Soldier', 'Soldado'], ['BlueSoldier', 'Policía'], ['Knight_Golden', 'Caballero dorado'],
+  ['Viking', 'Vikingo'], ['Zombie', 'Zombi'], ['Goblin', 'Duende']];
+const fileOf = (base, sex) => base.startsWith('Doctor_') ? `Doctor_${sex}_${base.slice(7)}` : base === 'Ninja_Sand' ? (sex === 'Male' ? 'Ninja_Sand' : 'Ninja_Sand_Female') : `${base}_${sex}`;
+export const NAMES = {};
+for (const [base, name] of PAIRS) { NAMES[fileOf(base, 'Male')] = `${name} ♂`; NAMES[fileOf(base, 'Female')] = `${name} ♀`; }
+Object.assign(NAMES, { Casual_Bald: 'Sin pelo', Elf: 'Elfo', Knight_Male: 'Caballero', Witch: 'Bruja', Wizard: 'Mago' });
+export const PEOPLE = Object.keys(NAMES);
 
-// which characters have each optional piece
-const HATS = ['Knight', 'Barbarian', 'Mage', 'Skeleton_Warrior', 'Skeleton_Mage', 'Skeleton_Rogue'];
-const CAPES = ['Knight', 'Barbarian', 'Mage', 'Rogue', 'Rogue_Hooded', 'Skeleton_Warrior', 'Skeleton_Rogue', 'Skeleton_Minion'];
-export const optionsFor = slot => slot === 'hat' ? [...HATS, 'none'] : slot === 'cape' ? [...CAPES, 'none'] : FILES;
+export const SKINS = ['ffdcc2', 'f5c9a3', 'e8b48a', 'd99a6c', 'b9784e', '8d5a39', '65402a', '9ed48a', '9fc3f0', 'f2a7c3'];
+export const COLORS = ['ef6f6c', 'f6a04d', 'f7d154', '8cc66d', '4fb7a5', '6ab6e8', '4f6d9a', '8d7bd6', 'ee8fb7', 'f4ead9', '8a8f98', '33333d', '8a5a44', 'e8c474', 'b5472f'];
+export const PAINT = { skin: 'Piel', hair: 'Pelo', eyes: 'Ojos', hat: 'Gorro', body: 'Ropa', body2: 'Ropa 2' };
+export const MOUTHS = { smile: 'Sonrisa', big: 'Risa', oh: 'Sorpresa', flat: 'Seria', none: 'Nada' };
+export const NOSES = { button: 'Botón', big: 'Grande', pointy: 'Puntiaguda', none: 'Nada' };
+export const SLOTS = { head: 'Cabeza', body: 'Ropa' };
+const GREEN = /^(Goblin|Zombie)/;
+const NOT_CLOTHES = ['Skin', 'Face', 'Hair', 'Moustache', 'Bones', 'Guts', 'Brain', 'Teeth'];
 
-export const preset = f => ({ head: f, hat: HATS.includes(f) ? f : 'none', body: f, arms: f, legs: f, cape: CAPES.includes(f) ? f : 'none', height: 1, width: 1, colors: {} });
+export const preset = f => ({ head: f, body: f, mouth: 'smile', nose: 'button', height: 1, width: 1, colors: {} });
 export function randomLook(rng = Math.random) {
   const pick = a => a[Math.floor(rng() * a.length)];
-  const file = () => pick(FILES.slice(0, 5));
-  const look = { head: file(), hat: rng() < .5 ? 'none' : pick(HATS.slice(0, 3)), body: file(), arms: file(), legs: file(), cape: rng() < .6 ? 'none' : pick(CAPES.slice(0, 4)), height: .9 + rng() * .2, width: .9 + rng() * .2, colors: {} };
-  for (const k of ['hair', 'body', 'arms', 'legs']) if (rng() < .7) look.colors[k] = pick(COLORS);
+  const look = { head: pick(PEOPLE), body: pick(PEOPLE), mouth: pick(['smile', 'smile', 'big', 'oh']), nose: pick(['button', 'button', 'big', 'none']),
+    height: .92 + rng() * .16, width: .92 + rng() * .16, colors: { skin: pick(SKINS.slice(0, 7)) } };
+  if (rng() < .5) look.colors.body = pick(COLORS);
+  if (rng() < .3) look.colors.hair = pick(COLORS);
   return look;
 }
+// anything saved by an older version becomes a fresh character
+const sane = look => look && PEOPLE.includes(look.head) && PEOPLE.includes(look.body) ? look : { ...randomLook(), colors: { skin: 'f5c9a3', ...(look?.colors ?? {}) } };
 
-const slotOf = n => /_(Hat|Helmet|Hood)(_\d+)?$/.test(n) ? 'hat' : /_(Cape|Cloak)/.test(n) ? 'cape' : /_(Head|Skull|Jaw|Eyes)/.test(n) ? 'head' : /_Body/.test(n) ? 'body' : /_Arm/.test(n) ? 'arms' : 'legs';
-const pieceNode = o => {
-  while (o && !/_(Head|Skull|Jaw|Eyes|Body|Arm|Leg|Hat|Helmet|Hood|Cape|Cloak)/.test(o.name)) o = o.parent;
-  return o;
+// The names the games use -> [clip, speed, how]: 'hold' stays on the last pose, 'freeze' holds the first one.
+const CLIPS = {
+  Idle: ['Idle'], Walking_A: ['Walk', 1.15], Running_A: ['Run', 1.1], Carry_Walk: ['Walk_Carry', 1.15], Carry_Run: ['Run_Carry', 1.1],
+  Cheer: ['Victory'], Sit_Floor_Idle: ['Defeat', .8], Sit_Chair_Idle: ['SitDown', 1, 'hold'], Death_A: ['Death', 1, 'hold'], Lie_Idle: ['Death', 1, 'hold'],
+  Throw: ['SwordSlash', .9], Bowl: ['PickUp', 1.5], Interact: ['PickUp'], Jump_Idle: ['Jump', .8], Hit: ['RecieveHit'],
+  '1H_Melee_Attack_Chop': ['Punch', 1.2], '1H_Melee_Attack_Slice_Diagonal': ['SwordSlash', 1.4], '2H_Ranged_Aiming': ['Shoot_OneHanded', 1, 'freeze'],
+  '2H_Ranged_Shoot': ['Shoot_OneHanded'], Unarmed_Melee_Attack_Kick: ['Roll', 1.3],
 };
-
-// the two most common hues of a piece (skin aside), by surface area, read from its texture
-const colourCache = new Map();
-function mainColours(mesh) {
-  if (colourCache.has(mesh.geometry)) return colourCache.get(mesh.geometry);
-  const image = mesh.material.map.image;
-  const canvas = Object.assign(document.createElement('canvas'), { width: image.width, height: image.height });
-  const g = canvas.getContext('2d', { willReadFrequently: true });
-  g.drawImage(image, 0, 0);
-  const data = g.getImageData(0, 0, image.width, image.height).data;
-  const uv = mesh.geometry.attributes.uv, index = mesh.geometry.index, pos = mesh.geometry.attributes.position, groups = [];
-  const wrap = v => ((v % 1) + 1) % 1, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
-  for (let f = 0; f < index.count; f += 3) {
-    let u = 0, v = 0;
-    for (let k = 0; k < 3; k++) { u += uv.getX(index.getX(f + k)) / 3; v += uv.getY(index.getX(f + k)) / 3; }
-    const o = 4 * (Math.floor(wrap(v) * image.height) * image.width + Math.floor(wrap(u) * image.width));
-    const r = data[o] / 255, gg = data[o + 1] / 255, bb = data[o + 2] / 255;
-    if (r > .8 && gg > .53 && bb > .4 && r > gg && gg > bb && r - bb < .48) continue;     // skin
-    const top = Math.max(r, gg, bb, .01);
-    const hue = Math.atan2(Math.sqrt(3) * (gg - bb), 2 * r - gg - bb);
-    const chroma = (top - Math.min(r, gg, bb)) / top < .2 ? [0, 0, 2] : [Math.cos(hue), Math.sin(hue), 0];
-    let group = groups.find(x => Math.hypot(...x.chroma.map((q, i) => q - chroma[i])) < .4);
-    if (!group) groups.push(group = { chroma, n: 0, value: 0 });
-    a.fromBufferAttribute(pos, index.getX(f)); b.fromBufferAttribute(pos, index.getX(f + 1)); c.fromBufferAttribute(pos, index.getX(f + 2));
-    const area = b.sub(a).cross(c.sub(a)).length();
-    group.n += area; group.value += top * area;
-  }
-  groups.sort((x, y) => y.n - x.n);
-  const out = groups.slice(0, 2).map(x => ({ chroma: new THREE.Vector3(...x.chroma), value: x.value / x.n }));
-  colourCache.set(mesh.geometry, out);
-  return out;
-}
-
-function paint(mesh, slot, isEyes, uniforms) {
-  if (!mesh.material.map) return;
-  const main = slot === 'head' ? [] : mainColours(mesh);
-  const none = { chroma: new THREE.Vector3(9, 9, 9), value: 1 };
-  const first = main[0] ?? none, second = main[1] ?? none;
-  const own = slot === 'head' ? uniforms.hair : uniforms[slot];
-  const other = slot === 'body' ? uniforms.body2 : own;
-  mesh.material = mesh.material.clone();
-  if (slot === 'head' && !mesh.geometry.attributes.eye) {
-    // eyes are the small dark parts at the front of the face
-    const pos = mesh.geometry.attributes.position, mask = new Float32Array(pos.count);
-    for (let i = 0; i < pos.count; i++)
-      mask[i] = isEyes || (pos.getZ(i) > .33 && Math.abs(pos.getX(i)) > .12 && Math.abs(pos.getX(i)) < .29 && pos.getY(i) > 1.52 && pos.getY(i) < 1.68) ? 1 : 0;
-    mesh.geometry.setAttribute('eye', new THREE.BufferAttribute(mask, 1));
-  }
-  mesh.material.onBeforeCompile = shader => {
-    Object.assign(shader.uniforms, {
-      cSkin: uniforms.skin.color, onSkin: uniforms.skin.on, cEye: uniforms.eyes.color, onEye: uniforms.eyes.on,
-      cA: own.color, onA: own.on, cB: other.color, onB: other.on,
-      chromaA: { value: first.chroma }, valueA: { value: first.value }, chromaB: { value: second.chroma }, valueB: { value: second.value } });
-    if (slot === 'head') shader.vertexShader = 'attribute float eye; varying float vEye;\n' +
-      shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vEye = eye;');
-    shader.fragmentShader = `uniform vec3 cSkin, cEye, cA, cB, chromaA, chromaB; uniform float onSkin, onEye, onA, onB, valueA, valueB;
-      ${slot === 'head' ? 'varying float vEye;' : ''}\n` + shader.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-      {
-        vec3 s = pow(diffuseColor.rgb, vec3(1.0 / 2.2));
-        float top = max(max(s.r, s.g), max(s.b, 0.01));
-        float low = min(min(s.r, s.g), s.b);
-        float hue = atan(1.7320508 * (s.g - s.b), 2.0 * s.r - s.g - s.b + 0.0001);
-        vec3 chroma = (top - low) / top < .2 ? vec3(0.0, 0.0, 2.0) : vec3(cos(hue), sin(hue), 0.0);
-        bool skin = s.r > .8 && s.g > .53 && s.b > .4 && s.r > s.g && s.g > s.b && s.r - s.b < .48;
-        vec3 cs = pow(cSkin, vec3(1.0 / 2.2)), ce = pow(cEye, vec3(1.0 / 2.2)), ca = pow(cA, vec3(1.0 / 2.2)), cb = pow(cB, vec3(1.0 / 2.2));
-        ${slot === 'head' ? `
-        if (vEye > .5 && !skin) { if (onEye > .5) s = ce * (0.55 + top); }
-        else if (skin) { if (onSkin > .5) s *= cs / vec3(.94, .71, .57); }
-        else if (onA > .5) s = ca * clamp(top / .55, .35, 1.25);` : `
-        if (skin) { if (onSkin > .5) s *= cs / vec3(.94, .71, .57); }
-        else if (onA > .5 && distance(chroma, chromaA) < .4) s = ca * clamp(top / valueA, .5, 1.3);
-        else if (onB > .5 && distance(chroma, chromaB) < .4) s = cb * clamp(top / valueB, .5, 1.3);`}
-        diffuseColor.rgb = pow(clamp(s, 0.0, 1.0), vec3(2.2));
-      }`);
-  };
-  mesh.material.customProgramCacheKey = () => slot === 'head' ? 'head' : 'piece';
-}
+const SCALE = .76;
 
 const loader = new GLTFLoader();
 const cache = new Map();
+const url = name => new URL(`../assets/people/${name}`, import.meta.url).href;
+// the pack's sitting clip leaves the right arm sticking out: use a mirror image of the left one
+function mendSitting(gltf) {
+  const clip = THREE.AnimationClip.findByName(gltf.animations, 'SitDown');
+  clip.tracks = clip.tracks.filter(t => !/^(Shoulder|UpperArm|LowerArm|Fist)R\./.test(t.name));
+  for (const left of clip.tracks.filter(t => /^(Shoulder|UpperArm|LowerArm|Fist)L\.quaternion/.test(t.name))) {
+    const right = left.clone();
+    right.name = left.name.replace('L.', 'R.');
+    for (let i = 0; i < right.values.length; i += 4) { right.values[i + 1] *= -1; right.values[i + 2] *= -1; }
+    clip.tracks.push(right);
+  }
+  return gltf;
+}
 export function loadFile(file) {
-  if (!cache.has(file)) cache.set(file, loader.loadAsync(new URL(`../assets/kaykit/${file}.glb`, import.meta.url).href));
+  if (!cache.has(file)) cache.set(file, loader.loadAsync(url(`${file}.glb`)).then(g => file === 'anims' ? mendSitting(g) : g));
   return cache.get(file);
+}
+let partsPromise;
+const loadParts = () => partsPromise ??= fetch(url('parts.json')).then(r => r.json());
+export const preload = () => Promise.all([loadFile('anims'), loadParts(), ...PEOPLE.map(loadFile)]);
+
+const flat = color => new THREE.MeshStandardMaterial({ color, roughness: .8 });
+
+// little mouths and noses, placed under the eyes and then stuck to the head bone
+function features(look, at) {
+  const group = new THREE.Group();
+  const dark = flat('#4a2630'), add = (geometry, material, x, y, z) => { const m = new THREE.Mesh(geometry, material); m.position.set(x, y, z); group.add(m); return m; };
+  const y = at.y - .3, z = at.z + .01;
+  if (look.mouth === 'smile') add(new THREE.TorusGeometry(.1, .022, 6, 16, Math.PI), dark, 0, y + .05, z).rotation.z = Math.PI;
+  else if (look.mouth === 'big') add(new THREE.CircleGeometry(.12, 16, Math.PI, Math.PI), dark, 0, y + .05, z + .01);
+  else if (look.mouth === 'oh') add(new THREE.CircleGeometry(.065, 16), dark, 0, y, z + .01);
+  else if (look.mouth === 'flat') add(new THREE.BoxGeometry(.18, .03, .02), dark, 0, y, z);
+  const skin = flat('#' + look.colors.skin);
+  skin.color.multiplyScalar(.82);
+  if (look.nose === 'button') add(new THREE.SphereGeometry(.055, 10, 8), skin, 0, at.y - .13, z);
+  else if (look.nose === 'big') add(new THREE.SphereGeometry(.095, 12, 8), skin, 0, at.y - .14, z + .01);
+  else if (look.nose === 'pointy') add(new THREE.ConeGeometry(.055, .2, 8), skin, 0, at.y - .13, z + .06).rotation.x = Math.PI / 2;
+  return group;
 }
 
 // A character: .group to place in the scene, .play(anim), .update(dt)
@@ -121,67 +92,93 @@ export function createAvatar(look) {
   const group = new THREE.Group();
   const inner = new THREE.Group();
   group.add(inner);
-  const uniforms = {};
-  for (const k of Object.keys(PAINT)) uniforms[k] = { color: { value: new THREE.Color() }, on: { value: 0 } };
-  const loaded = new Map();   // file -> { model, mixer, clips, action }
-  let current = { name: 'Idle', once: false }, version = 0;
+  let current = { name: 'Idle', once: false }, version = 0, rig = null;
 
-  function start(part, fade) {
-    const clip = THREE.AnimationClip.findByName(part.clips, current.name) ?? THREE.AnimationClip.findByName(part.clips, 'Idle');
-    const next = part.mixer.clipAction(clip);
+  function start(fade) {
+    if (!rig) return;
+    const [clipName, speed = 1, how] = CLIPS[current.name] ?? CLIPS.Idle;
+    const clip = THREE.AnimationClip.findByName(rig.clips, clipName);
+    const next = rig.mixer.clipAction(clip);
+    const same = rig.action === next;
+    if (same && how === 'hold') return;                  // already lying or sitting: do not fall over again
     next.reset();
-    next.setLoop(current.once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
-    next.clampWhenFinished = current.once;
+    const single = current.once || how === 'hold';
+    next.setLoop(single ? THREE.LoopOnce : THREE.LoopRepeat, Infinity);
+    next.clampWhenFinished = single;
+    next.timeScale = how === 'freeze' ? 0 : speed * (single ? 1 : .94 + Math.random() * .12);    // crowds never move in lockstep
+    if (clipName === 'Idle') next.time = Math.random() * clip.duration;
     next.play();
-    if (part.action && part.action !== next) part.action.crossFadeTo(next, fade, false);
-    part.action = next;
+    if (rig.action && !same) rig.action.crossFadeTo(next, fade, false);
+    rig.action = next;
   }
 
   async function set(newLook) {
-    look = newLook || randomLook();
-    const mine = ++version;
-    for (const [k, u] of Object.entries(uniforms)) {
-      u.on.value = look.colors?.[k] ? 1 : 0;
-      if (look.colors?.[k]) u.color.value.set('#' + look.colors[k]);
-    }
-    inner.scale.set(look.width ?? 1, look.height ?? 1, look.width ?? 1);
-    const wanted = new Set(Object.keys(SLOTS).map(s => look[s]).filter(f => FILES.includes(f)));
-    const gltfs = await Promise.all([...wanted].map(f => loaded.has(f) ? null : loadFile(f)));
+    look = sane(newLook);
+    const mine = ++version, wanted = look;
+    const [anims, parts, headFile, bodyFile] = await Promise.all([loadFile('anims'), loadParts(), loadFile(wanted.head), loadFile(wanted.body)]);
     if (mine !== version) return;
-    [...wanted].forEach((file, i) => {
-      if (loaded.has(file)) return;
-      const model = clone(gltfs[i].scene);
-      const meshes = [];
-      model.traverse(o => o.isMesh && meshes.push(o));
-      for (const o of meshes) {
-        o.frustumCulled = false;
-        const node = pieceNode(o);
-        o.userData.slot = node ? slotOf(node.name) : null;
-        o.visible = false;
-        if (node) paint(o, o.userData.slot, /_Eyes/.test(node.name), uniforms);
-      }
-      const part = { model, meshes, mixer: new THREE.AnimationMixer(model), clips: gltfs[i].animations, action: null };
-      inner.add(model);
-      loaded.set(file, part);
-      start(part, 0);
-      // keep in step with the pieces already on screen
-      const sibling = [...loaded.values()].find(p => p !== part && p.action);
-      if (sibling) part.action.time = sibling.action.time;
-    });
-    for (const [file, part] of loaded)
-      for (const o of part.meshes) o.visible = !!o.userData.slot && look[o.userData.slot] === file;
+
+    const colors = { skin: GREEN.test(wanted.head) ? '9ed48a' : 'f5c9a3', eyes: '2b2030', ...wanted.colors };
+    const clothes = parts[wanted.body].body.filter(m => !NOT_CLOTHES.includes(m));
+    const paintOf = (name, part) => name === 'Skin' ? colors.skin : name === 'Face' ? colors.eyes : name === 'Hair' || name === 'Moustache' ? colors.hair
+      : part === 'head' ? (name === 'Teeth' || name === 'Brain' ? null : colors.hat) : name === clothes[0] ? colors.body : name === clothes[1] ? colors.body2 : null;
+
+    // the head file brings the skeleton; the other file's body is bound onto that same skeleton
+    const model = clone(headFile.scene), other = clone(bodyFile.scene);
+    const skinned = scene => { const list = []; scene.traverse(o => o.isSkinnedMesh && list.push(o)); return list; };
+    const isPart = (o, part) => o.name.startsWith(part) || o.parent?.name.startsWith(part);
+    const headMeshes = skinned(model).filter(o => isPart(o, 'head'));
+    for (const o of skinned(model)) if (!headMeshes.includes(o)) o.removeFromParent();
+    const skeleton = headMeshes[0].skeleton;
+    const bodyMeshes = skinned(other).filter(o => isPart(o, 'body'));
+    for (const o of bodyMeshes) {
+      const bones = o.skeleton.bones.map(b => model.getObjectByName(b.name));
+      const bindMatrix = o.bindMatrix.clone();
+      headMeshes[0].parent.add(o);
+      o.bind(new THREE.Skeleton(bones, o.skeleton.boneInverses), bindMatrix);
+    }
+    for (const [part, list] of [['head', headMeshes], ['body', bodyMeshes]]) for (const o of list) {
+      o.frustumCulled = false;
+      o.castShadow = true;
+      const color = paintOf(o.material.name.replace(/\.\d+$/, ''), part);
+      o.material = o.material.clone();
+      o.material.roughness = .85;
+      o.material.metalness = 0;
+      if (color) o.material.color.set('#' + color);
+    }
+
+    // where are the eyes? mouths and noses go just below them
+    model.updateMatrixWorld(true);
+    const eyes = headMeshes.find(o => o.material.name.startsWith('Face'));
+    const bone = skeleton.bones.find(b => b.name === 'Head');
+    if (eyes && bone) {
+      const box = new THREE.Box3(), v = new THREE.Vector3();
+      for (let i = 0; i < eyes.geometry.attributes.position.count; i++) box.expandByPoint(eyes.getVertexPosition(i, v).applyMatrix4(eyes.matrixWorld));
+      const extra = features({ ...wanted, colors }, { y: box.getCenter(v).y, z: box.max.z });
+      model.add(extra);
+      model.updateMatrixWorld(true);
+      bone.attach(extra);
+    }
+
+    inner.clear();
+    inner.add(model);
+    inner.scale.set((wanted.width ?? 1) * SCALE, (wanted.height ?? 1) * SCALE, (wanted.width ?? 1) * SCALE);
+    rig = { mixer: new THREE.AnimationMixer(model), clips: anims.animations, action: null };
+    start(0);
+    rig.mixer.update(0);
   }
 
   const api = {
     group,
-    ready: set(look),
+    ready: null,
     set,
-    play(name, once = false, fade = .2) {
+    play(name, once = false, fade = .18) {
       if (current.name === name && !once) return;
       current = { name, once };
-      for (const part of loaded.values()) start(part, fade);
+      start(fade);
     },
-    update(dt) { for (const part of loaded.values()) part.mixer.update(dt); },
+    update(dt) { rig?.mixer.update(dt); },
   };
+  api.ready = set(look);
   return api;
 }

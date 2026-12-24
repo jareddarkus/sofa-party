@@ -74,6 +74,7 @@ export function rally(ctx, cfg) {
     ctx.cancel(timer);
     state = 'play';
     shots++;
+    if (shots % 6 === 0) { ctx.banner(`🔥 ¡Peloteo de ${shots}!`, 1.2); ctx.sound('good'); }
     hitter = p;
     p.swingT = .35;
     p.actor.play('1H_Melee_Attack_Slice_Diagonal', true, .6);
@@ -137,6 +138,9 @@ export function rally(ctx, cfg) {
         else if (shot.t >= shot.t1 + shot.t2 * 1.45) point(shot.side, '¡No llega!');
         if (shot.t <= shot.t1 + shot.t2 * 1.5) ball.position.set(...ballAt());
       }
+      // the camera leans after the ball
+      ctx.stage.eye.x += (ball.position.x * .22 - ctx.stage.eye.x) * Math.min(1, dt * 3);
+      ctx.stage.look.x += (ball.position.x * .14 - ctx.stage.look.x) * Math.min(1, dt * 3);
       shadow.position.x = ball.position.x; shadow.position.z = ball.position.z;
       for (const p of players) {
         const g = p.actor.group.position;

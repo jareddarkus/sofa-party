@@ -12,10 +12,15 @@ export function renderView(main, v, io) {
     return;
   }
   main.dataset.sig = signature;
-  main.className = ['msg', 'buttons', 'results'].includes(v.k) ? 'center' : '';
+  main.classList.remove('enter');
+  void main.offsetWidth;
+  main.className = (['msg', 'buttons', 'results'].includes(v.k) ? 'center ' : '') + 'enter';
   const set = html => { main.innerHTML = `<div class="head" data-live="1">${head(v)}</div>${html}`; };
 
-  if (v.k === 'msg') set(v.cards ? `<div class="cards">${v.cards.map(card).join('')}</div>` : '');
+  if (v.k === 'msg') {
+    set((v.cards ? `<div class="cards">${v.cards.map(card).join('')}</div>` : '') + (v.go ? '<button class="primary" data-go>¡Vamos!</button>' : ''));
+    main.querySelector('[data-go]')?.addEventListener('click', () => io.act('go'));
+  }
   else if (v.k === 'home') home(main, v, io);
   else if (v.k === 'results') {
     set(v.leader ? '<div class="opts"><button class="primary" data-a="again">🔁 Otra vez</button><button data-a="menu">🎮 Otro juego</button><button data-a="lobby">🏠 Sala</button></div>' : '<p>Mira la tele.</p>');

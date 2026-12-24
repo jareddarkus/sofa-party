@@ -35,7 +35,7 @@ export default {
     });
     const b = { x: 0, z: 0, vx: 0, vz: 0, y: BR };
     const goals = [0, 0];
-    let left = TIME, pause = 0, done = false;
+    let left = TIME, pause = 0, done = false, golden = false;
 
     function reset() {
       Object.assign(b, { x: 0, z: 0, vx: 0, vz: 0 });
@@ -68,7 +68,7 @@ export default {
       players.forEach(c => ctx.buzz(c.id));
       hud();
       pause = 99;
-      ctx.wait(2.8, () => (goals[side] >= TARGET || left <= 0) ? finish() : reset());
+      ctx.wait(2.8, () => (goals[side] >= TARGET || left <= 0 || golden) ? finish() : reset());
     }
     function finish() {
       if (done) return;
@@ -121,6 +121,7 @@ export default {
         if (Math.abs(b.z) > D - BR - 1) b.vz -= Math.sign(b.z) * 5 * dt;
         if (Math.abs(b.x) > W - BR - 1 && Math.abs(b.z) > GOAL - BR) { b.vx -= Math.sign(b.x) * 5 * dt; b.vz -= Math.sign(b.z) * 5 * dt; }
         ball.position.set(b.x, BR, b.z);
+        ctx.stage.camera([b.x * .28, 21, 16 + b.z * .2], [b.x * .34, 0, .6 + b.z * .25]);
         ball.rotation.z -= b.vx * dt / BR;
         ball.rotation.x += b.vz * dt / BR;
         for (const c of players) {
@@ -134,7 +135,13 @@ export default {
         // a ball stuck against a wall goes back to the middle a little
         if (speed < .3 && (Math.abs(b.z) > D - BR - .1 || Math.abs(b.x) > W - BR - .1)) { b.vx -= Math.sign(b.x) * 2; b.vz -= Math.sign(b.z) * 2; }
         if (Math.ceil(left) !== before) hud();
-        if (left <= 0) finish();
+        if (left <= 0) {
+          if (goals[0] !== goals[1] || golden) return finish();
+          golden = true;
+          left = 60;
+          ctx.banner('⚡ ¡Gol de oro!', 3);
+          ctx.sound('bell');
+        }
       },
     };
   },

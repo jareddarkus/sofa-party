@@ -30,12 +30,33 @@
   #games button small{font-weight:600;opacity:.75;line-height:1.25}
   #hud{position:absolute;inset:0;overflow:hidden}
   #banner{position:absolute;left:50%;top:19%;transform:translateX(-50%);padding:.5em 1.4em;font-size:2.2em;font-weight:900;text-align:center;max-width:90vw}
-  #how{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(34em,90vw);padding:1.4em 2em;text-align:center;z-index:3}
+  #how{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);width:min(34em,90vw);padding:1.4em 2em;text-align:center;z-index:3}
   #how p{font-size:1.35em;margin:.6em 0}
   #results{position:absolute;left:50%;bottom:4vh;transform:translateX(-50%);padding:1em 2em;text-align:center;min-width:26em}
   #results ol{list-style:none;margin:.6em 0;display:flex;gap:.6em;justify-content:center;flex-wrap:wrap}
   #sketch{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);width:min(64vw,92vh);aspect-ratio:4/3;background:#fff;border-radius:24px;border:6px solid var(--line)}
   #splash{position:fixed;inset:0;display:grid;place-items:center;background:rgba(178,222,244,.85);z-index:5;pointer-events:auto}
+  /* motion */
+  @keyframes rise{from{transform:translateY(1.4em) scale(.9);opacity:0}}
+  @keyframes drop{from{translate:0 -1.5em;opacity:0}}
+  @keyframes slide{from{transform:translateY(.7em) scale(1.15);opacity:0}}
+  @keyframes fall{to{transform:translate(var(--drift),108vh) rotate(720deg)}}
+  @keyframes breathe{50%{scale:1.04}}
+  #lobby{animation:drop .5s backwards}
+  #lobby h1 span{display:inline-block;animation:breathe 2.4s ease-in-out infinite}
+  #players .chip{animation:rise .4s cubic-bezier(.2,1.6,.4,1)}
+  #lobby .primary{animation:breathe 1.8s ease-in-out infinite}
+  #games button{animation:rise .45s cubic-bezier(.2,1.5,.4,1) backwards;animation-delay:calc(var(--i)*35ms);transition:scale .15s,rotate .15s}
+  #games button:hover{scale:1.07;rotate:-1.5deg}
+  #games button:hover i{animation:bob .5s ease-in-out infinite}
+  #how,#results{animation:drop .45s cubic-bezier(.2,1.4,.4,1) backwards}
+  #how #count{animation:breathe 1s ease-in-out infinite}
+  #results li{animation:rise .5s backwards}
+  #results li:nth-child(2){animation-delay:.12s}#results li:nth-child(3){animation-delay:.24s}#results li:nth-child(n+4){animation-delay:.36s}
+  .slide{animation:slide .4s cubic-bezier(.2,1.6,.4,1)}
+  .answers div,.playing{transition:opacity .4s}
+  #fx{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:4}
+  #fx i{position:absolute;top:-3vh;width:.6em;height:1em;border-radius:2px;animation:fall linear forwards}
   /* shared HUD pieces the games use */
   .bar{position:absolute;top:1em;left:50%;transform:translateX(-50%);display:flex;gap:.8em;align-items:center;white-space:nowrap}
   .pill{background:var(--paper);border:3px solid var(--line);border-radius:999px;padding:.35em 1.1em;font-weight:900;font-size:1.25em}
@@ -70,6 +91,7 @@
   <div id="banner" class="card hidden"></div>
   <div id="results" class="card hidden"></div>
   <div id="how" class="card hidden"></div>
+  <div id="fx"></div>
   <div id="top">
     <button data-act="back" class="hidden" id="back">⬅ Salir</button>
     <button data-act="mute" id="mute" aria-label="Sonido">🔊</button>

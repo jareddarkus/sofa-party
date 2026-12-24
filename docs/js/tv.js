@@ -32,6 +32,26 @@ const stage = new Stage(look => createAvatar(look));
 scene.add(stage.root);
 const eye = new THREE.Vector3(0, 8, 14), look = new THREE.Vector3(0, 1, 0);
 
+let flight = 0, clock = 0, shake = 0, nextEmote = 3;
+// swoop in from the side whenever the set changes
+function flyIn() {
+  const from = stage.eye.clone().sub(stage.look).applyAxisAngle(new THREE.Vector3(0, 1, 0), .6).multiplyScalar(1.3);
+  eye.copy(stage.look).add(from).y += 2.5;
+  look.copy(stage.look);
+  stage.snap = false;
+  flight = 2;
+}
+function confetti(amount = 90) {
+  const fx = $('#fx');
+  for (let i = 0; i < amount; i++) {
+    const bit = document.createElement('i');
+    bit.style.cssText = `left:${Math.random() * 100}%;background:${PLAYER_COLORS[i % PLAYER_COLORS.length]};animation-duration:${1.8 + Math.random() * 1.6}s;animation-delay:${Math.random() * .5}s;--drift:${Math.random() * 16 - 8}vw`;
+    fx.append(bit);
+    setTimeout(() => bit.remove(), 4200);
+  }
+}
+const SHAKE = { goal: .5, pins: .3, fall: .35, hit: .08, dice: .1 };
+
 function resize() {
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
@@ -59,6 +79,7 @@ const room = hostRoom(code, key, {
     const p = players.find(p => p.id === id);
     if (!p) return;
     p.connected = false;
+    match?.input(id, { stick: [0, 0] });      // nobody keeps running after their phone drops
     refresh();
   },
   onData: (id, msg) => onPhone(id, msg),
@@ -112,6 +133,7 @@ function lobbyScene() {
     stage.add(trunk, top);
   }
   stage.camera([0, 4.2, 13.5], [-2.2, 1.2, 0], true);
+  flyIn();
 }
 function lobbyCrowd() {
   for (const [id, actor] of lobbyActors) if (!players.some(p => p.id === id)) {
@@ -168,10 +190,16 @@ const env = {
   stage,
   sendView: (id, view) => {
     const p = players.find(p => p.id === id);
-    if (p && !p.bot) room.send(id, { view });
+    if (p && !p.bot) room.send(id, { view: intro > 0 ? waitView(id) : view });
   },
   buzz: id => room.send(id, { buzz: true }),
-  hud: html => { $('#hud').innerHTML = html; },
+  hud: html => {
+    const hud = $('#hud');
+    const words = () => [...hud.querySelectorAll('.panel .big')].map(e => e.textContent.replace(/\d+/g, '')).join('|');
+    const before = words();
+    hud.innerHTML = html;
+    if (words() !== before) hud.querySelectorAll('.panel .big').forEach(e => e.classList.add('slide'));
+  },
   banner: (text, seconds) => {
     const b = $('#banner');
     b.textContent = text;
@@ -181,7 +209,11 @@ const env = {
     clearTimeout(bannerTimer);
     bannerTimer = setTimeout(() => b.classList.add('hidden'), seconds * 1000);
   },
-  sound: name => audio.sfx(name),
+  sound: name => {
+    audio.sfx(name);
+    shake = Math.max(shake, SHAKE[name] ?? 0);
+    if (name === 'win' || name === 'goal') confetti();
+  },
   sketch: (() => {
     const canvas = $('#sketch'), g = canvas.getContext('2d');
     return {
@@ -198,6 +230,16 @@ const env = {
   })(),
   onEnd: result => finish(result),
 };
+
+const waitView = id => {
+  const info = GAMES.find(g => g.id === gameId);
+  return { k: 'msg', title: `${info.icon} ${info.name}`, text: info.how, go: id === leader() };
+};
+function endIntro() {
+  intro = 0;
+  $('#how').classList.add('hidden');
+  if (match) for (const p of humans()) match.resend(p.id);
+}
 
 async function startGame(id) {
   const info = GAMES.find(g => g.id === id);
@@ -217,8 +259,9 @@ async function startGame(id) {
   $('#banner').classList.add('hidden');
   audio.music(info.mood ?? 'game');
   gameId = id;
-  match = createMatch(game, seats, env);
   intro = params.has('fast') ? 0 : 7;
+  match = createMatch(game, seats, env);
+  flyIn();
   $('#how').innerHTML = `<div class="big">${info.icon} ${info.name}</div><p>${info.how}</p><div class="big" id="count"></div><button data-act="go">¡Vamos!</button>`;
   $('#how').classList.toggle('hidden', intro <= 0);
   for (const p of humans()) room.send(p.id, { me: { color: p.color, name: p.name, leader: p.id === leader() } });
@@ -246,6 +289,8 @@ function finish({ winners, scores, title }) {
       stage.actor(p).place(x, won ? .9 : .3, 0).play(won ? 'Cheer' : winners.length ? 'Sit_Floor_Idle' : 'Idle');
     });
     stage.camera([0, 4, Math.max(10, ranking.length * 2.2)], [0, .8, 0], true);
+    flyIn();
+    if (winners.length) confetti(160);
     $('#results').innerHTML = `<div class="big">${esc(headline)}</div><ol>${ranking.map(p => `<li class="chip" style="border-color:${p.color}">${esc(p.name)}${p.id in scores ? ` · ${scores[p.id]}` : ''}</li>`).join('')}</ol>
       <button class="primary" data-act="again">🔁 Otra</button> <button data-act="menu">🎮 Otro juego</button> <button data-act="lobby">🏠 Sala</button>`;
     $('#sketch').classList.add('hidden');
@@ -274,12 +319,12 @@ function action(act, arg, from) {
   else if (act === 'back') { stopMatch(); lobbyScene(); show('menu'); }
   else if (act === 'play') startGame(arg);
   else if (act === 'again' && gameId) startGame(gameId);
-  else if (act === 'go') { intro = 0; $('#how').classList.add('hidden'); }
+  else if (act === 'go') { if (intro > 0) endIntro(); }
   else if (act === 'wave') lobbyActors.get(from)?.play('Cheer', true, 1.5);
 }
 
 // ---------- DOM ----------
-$('#games').innerHTML = GAMES.map(g => `<button data-act="play" data-arg="${g.id}"><i>${g.icon}</i><b>${g.name}</b><small>${g.blurb}</small></button>`).join('');
+$('#games').innerHTML = GAMES.map((g, i) => `<button style="--i:${i}" data-act="play" data-arg="${g.id}"><i>${g.icon}</i><b>${g.name}</b><small>${g.blurb}</small></button>`).join('');
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-act]');
   if (!b) return;
@@ -321,16 +366,28 @@ function step(dt) {
   if (intro > 0 && screen === 'playing' && match) {
     intro -= dt;
     $('#count').textContent = Math.max(1, Math.ceil(intro));
-    if (intro <= 0) $('#how').classList.add('hidden');
+    if (intro <= 0) endIntro();
   } else match?.tick(dt);
   stage.update(dt);
   if (document.body.dataset.sky !== stage.sky) document.body.style.background = stage.sky === '#b2def4' ? '' : (document.body.dataset.sky = stage.sky);
   if (stage.sky === '#b2def4') document.body.dataset.sky = stage.sky;
-  const k = stage.snap ? 1 : 1 - Math.exp(-dt * 3);
+  clock += dt;
+  flight = Math.max(0, flight - dt);
+  if (screen === 'lobby' && (nextEmote -= dt) <= 0) {
+    nextEmote = 2.5 + Math.random() * 3;
+    const crowd = [...lobbyActors.values()].filter(a => !a.target);
+    crowd[Math.random() * crowd.length | 0]?.play(['Cheer', 'Interact', 'Jump_Idle'][Math.random() * 3 | 0], true, 1.2);
+  }
+  const k = stage.snap ? 1 : 1 - Math.exp(-dt * (flight ? 1.8 : 3.5));
   stage.snap = false;
   eye.lerp(stage.eye, k);
   look.lerp(stage.look, k);
   camera.position.copy(eye);
+  // the camera is always gently alive, and jolts on big hits
+  const sway = screen === 'playing' ? .28 : .9;
+  camera.position.x += Math.sin(clock * .31) * sway + (Math.random() - .5) * shake;
+  camera.position.y += Math.sin(clock * .47) * sway * .4 + (Math.random() - .5) * shake;
+  shake = shake < .01 ? 0 : shake * Math.exp(-dt * 6);
   camera.lookAt(look);
   stage.billboard(camera);
 }

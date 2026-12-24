@@ -138,7 +138,7 @@ export function createAvatar(look) {
   }
 
   async function set(newLook) {
-    look = newLook;
+    look = newLook || randomLook();
     const mine = ++version;
     for (const [k, u] of Object.entries(uniforms)) {
       u.on.value = look.colors?.[k] ? 1 : 0;

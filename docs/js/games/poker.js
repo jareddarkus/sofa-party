@@ -56,7 +56,7 @@ export default {
     function views() {
       seats.forEach((s, i) => {
         const mine = i === turn;
-        const view = { k: 'cards', title: s.out ? 'Sin fichas' : mine ? '¡Te toca!' : s.folded ? 'Te has retirado' : 'Espera…', cards: s.out ? [] : cards[s.id].map(pretty), info: s.out ? '' : `Tienes ${s.stack} fichas · ${handName(s)}`, options: [] };
+        const view = { k: 'cards', title: s.out ? 'Sin fichas' : mine ? '¡Te toca!' : s.folded ? 'Te has retirado' : 'Espera…', cards: s.out ? [] : cards[s.id].map(pretty), info: s.out ? '' : [`Tienes ${s.stack} fichas`, handName(s)].filter(Boolean).join(' · '), options: [] };
         if (mine) {
           const toCall = current - s.bet;
           const o = view.options;

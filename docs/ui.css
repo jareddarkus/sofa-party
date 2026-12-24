@@ -38,12 +38,7 @@ canvas{display:block;touch-action:none}
 /* a button that fills up while it is locked */
 button.locked:disabled{opacity:1;background:linear-gradient(90deg,var(--green) 50%,#b9d9cb 50%) 100% 0/200% 100%;border-color:#9cc9b6;color:#fff;animation:unlock var(--lock) linear forwards}
 @keyframes unlock{to{background-position:0 0}}
-/* on the phone the steps are rows, so the button is always in sight */
-.howto{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:.7em;justify-content:safe center}
-.howto .steps li{flex-direction:row;text-align:left;gap:.8em;font-size:1.1em}
-.howto .steps li>div{width:44%;flex:none}
-.howto .steps span{flex:1}
-.howto~button{flex:none;font-size:1.3em;padding:.7em}
+.howto~button{font-size:2em;padding:1.1em}
 .waiting{font-weight:800}
 /* pointer controls, always at the bottom of the phone's menus */
 .pointerbar{flex-wrap:wrap;position:sticky;bottom:-14px;margin-top:auto;display:flex;gap:8px;align-items:stretch;padding:10px 0;background:var(--paper);border-top:4px solid var(--line);flex:none}

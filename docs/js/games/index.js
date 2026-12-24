@@ -5,6 +5,7 @@ export const GAMES = [
   { id: 'conquest', name: 'Conquista', icon: '🗺️', min: 2, max: 4, blurb: 'Estrategia: refuerza, ataca y domina la isla', how: 'Coloca tus tropas y ataca hexágonos vecinos con dados. Tras 8 rondas gana quien tenga más isla.' },
   { id: 'poker', name: 'Póker', icon: '🃏', min: 2, max: 8, blurb: 'Texas Hold’em con fichas de mentira', mood: 'calm', how: 'Tus cartas solo se ven en tu móvil. 10 manos: gana quien acabe con más fichas.' },
   { id: 'werewolf', name: 'Noche de lobos', icon: '🐺', min: 5, max: 8, blurb: '¿Quién es el lobo del pueblo?', mood: 'calm', how: 'Cada uno tiene un papel secreto en su móvil. De noche actúan; de día, hablad y votad.' },
+  { id: 'impostor', name: 'El impostor', icon: '🕵️', min: 3, max: 8, blurb: 'Todos saben la palabra menos uno', how: 'Todos ven la palabra secreta menos el impostor. Una pista cada uno y a votar.' },
   { id: 'drawing', name: 'Garabatos', icon: '🎨', min: 2, max: 8, blurb: 'Uno dibuja, los demás adivinan', how: 'Uno dibuja en su móvil y los demás escriben qué es. Cuanto antes, más puntos.' },
   { id: 'whoismost', name: '¿Quién de nosotros?', icon: '🫵', min: 3, max: 8, blurb: '¿Cuánto os conocéis?', how: 'Votad quién encaja mejor y adivinad qué elegiría cada uno.' },
   { id: 'trivia', name: 'Trampillas', icon: '❓', min: 1, max: 8, blurb: 'Trivial: si fallas, al vacío', how: 'Responde en el móvil: tu personaje va a esa trampilla. Tres fallos y adiós.' },

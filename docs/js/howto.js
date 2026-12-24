@@ -7,6 +7,7 @@ const STEPS = {
   conquest: ['tap', 'Toca tus hexágonos', 'Ataca a los vecinos', '🏝️', 'Ten más isla'],
   poker: ['tap', 'Iguala, sube o retírate', 'Tus cartas, solo en tu móvil', '💰', 'Acaba con más fichas'],
   werewolf: ['tap', 'Mira tu papel secreto', 'Hablad y votad', '🐺', 'Cazad al lobo'],
+  impostor: ['tap', 'Mira tu palabra en secreto', 'Di una pista en voz alta', '🕵️', 'Votad al impostor'],
   drawing: ['draw', 'Dibuja con el dedo', 'Los demás escriben qué es', '⚡', 'Rápido da más puntos'],
   whoismost: ['tap', 'Vota a alguien', 'Adivina qué votan', '🧠', 'Acierta más veces'],
   trivia: ['tap', 'Elige respuesta', 'Si fallas, se abre el suelo', '❤️', 'No pierdas tres vidas'],

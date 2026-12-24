@@ -1,13 +1,14 @@
 // Draws whatever controller the TV asks for.
-import { stepsHTML, LOCK_MS } from './howto.js';
+import { LOCK_MS } from './howto.js';
 import { pointerBar, pointerOff } from './pointer.js';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const head = v => (v.title ? `<h2>${esc(v.title)}</h2>` : '') + (v.text ? `<p>${esc(v.text)}</p>` : '');
 const card = c => c === '??' ? '<span class="playing">?</span>' : `<span class="playing ${/[♥♦]/.test(c) ? 'red' : ''}">${esc(c)}</span>`;
 
-// three pictures, then "¡Vamos!", which only unlocks after a moment
+// the pictures are on the TV; the phone only has "¡Vamos!", which unlocks after a moment
 function howto(main, v, io) {
-  main.innerHTML = `<div class="howto"><h2>${esc(v.title)}</h2>${stepsHTML(v.game)}</div>` + (v.ready
+  main.className = 'center enter';
+  main.innerHTML = `<div class="howto"><h2>${esc(v.title)}</h2><p>Mira las instrucciones en la tele.</p></div>` + (v.ready
     ? '<p class="waiting">✅ ¡Listo! Esperando a los demás…</p>'
     : `<button class="primary locked" data-go disabled style="--lock:${LOCK_MS}ms">¡Vamos!</button>`);
   const go = main.querySelector('[data-go]');

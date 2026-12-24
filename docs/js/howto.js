@@ -18,7 +18,7 @@ const STEPS = {
   pingpong: ['swing', 'Golpea con el móvil', 'Cuando te llegue la bola', '🏆', 'Que no la devuelvan'],
   archery: ['drag', 'Arrastra para apuntar', 'Suelta para disparar', '🎯', 'Ojo con el viento'],
   cooking: ['stick', 'Muévete y pulsa el botón', 'Coge, corta y cocina', '🛎️', 'Sirve en la campana verde'],
-  football: ['stick', 'Muévete con la palanca', 'Empuja el balón', '🥅', 'Marca cinco goles'],
+  football: ['stick', 'Muévete con la palanca', 'Dale una patada', '🥅', 'Marca cinco goles'],
   creatures: ['tap', 'Elige bicho y ataque', 'Combate por turnos', '🏆', 'Sé el último en pie'],
 };
 

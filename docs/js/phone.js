@@ -112,8 +112,8 @@ function connect() {
   header();
   waiting();
   conn = joinRoom(code, pid, {
-    onHost: up => up ? hello() : screen('<h2>📺 La tele se ha desconectado</h2><p>Ábrela otra vez y volverás solo.</p>'),
-    onStatus: up => { if (!up) screen('<h2>Reconectando…</h2>'); },
+    onHost: up => up ? hello() : editing || screen('<h2>📺 La tele se ha desconectado</h2><p>Ábrela otra vez y volverás solo.</p>'),
+    onStatus: up => { if (!up && !editing) screen('<h2>Reconectando…</h2>'); },
     onData: d => {
       if (d.hi) hello();
       if (d.me) { color = d.me.color; leader = d.me.leader; header(); if (!lastView) screen(`<h1>¡Dentro, ${esc(me.name)}!</h1><p>Mira la tele.</p>`); }

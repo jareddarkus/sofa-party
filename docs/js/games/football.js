@@ -3,7 +3,8 @@ import { box, cyl, mesh, THREE } from '../stage.js';
 import { clamp, teams, chip, nameTag } from './common.js';
 
 const W = 12, D = 7.5, GOAL = 3.2, BR = 1.5, PR = .7, TIME = 180, TARGET = 5;
-const COLORS = ['#ef6f6c', '#4f8fe0'];
+const GRAVITY = 20, BOUNCE = .62, BAR = 3.4, REACH = PR + BR + 1.1;
+const COLORS = ['#2f6fe4', '#e8443f'];        // blue team first, so player one wears their own colour
 
 // A real football: 12 black pentagons, 20 white hexagons and the stitched seams between them.
 const PHI = (1 + Math.sqrt(5)) / 2;
@@ -43,7 +44,14 @@ export default {
   create(ctx) {
     const t = teams(ctx);
     ctx.stage.floor('#5d9e52', 70, -.06);
-    ctx.stage.add(box(W * 2, .04, D * 2, '#7cc264', 0, -.02, 0), box(.14, .02, D * 2, '#fff', 0, .02, 0));
+    // mown stripes
+    for (let i = 0; i < 10; i++) {
+      const stripe = box(W / 5, .04, D * 2, i % 2 ? '#7cc84f' : '#93d862', -W + W / 10 + i * W / 5, -.02, 0);
+      // short turf on the pitch, and none over the chalk
+      Object.assign(stripe.userData, { surface: 'grass', blade: .32, bare: (x, z) => Math.abs(x) < .16 || Math.abs(Math.hypot(x, z) - 2.4) < .16 });
+      ctx.stage.add(stripe);
+    }
+    ctx.stage.add(box(.14, .02, D * 2, '#fff', 0, .02, 0));
     const circle = mesh(new THREE.TorusGeometry(2.4, .07, 8, 48), '#ffffff', 0, .02, 0);
     circle.rotation.x = Math.PI / 2;
     ctx.stage.add(circle);
@@ -54,6 +62,7 @@ export default {
     }
     const ball = new THREE.Group();
     ball.add(leather(BR));
+    ball.position.set(0, BR, 0);
     ctx.stage.add(ball);
     ctx.stage.camera([0, 22, 17], [0, 0, .6], true);
 
@@ -64,15 +73,16 @@ export default {
       const ring = mesh(new THREE.TorusGeometry(.72, .09, 8, 32), COLORS[s], 0, .06, 0);
       ring.rotation.x = Math.PI / 2;
       actor.group.add(ring);
-      return { p, id: p.id, s, actor, home: [(s ? 1 : -1) * (4 + (k % 2) * 3), [0, -3, 3, 0][k]], input: [0, 0], dash: 0, cool: 0, moving: false };
+      return { p, id: p.id, s, actor, home: [(s ? 1 : -1) * (4 + (k % 2) * 3), [0, -3, 3, 0][k]], input: [0, 0], dash: 0, cool: 0, kickCool: 0, kick: 0, face: s ? -Math.PI / 2 : Math.PI / 2, moving: false };
     });
-    const b = { x: 0, z: 0, vx: 0, vz: 0, y: BR };
+    // position, velocity and spin (radians a second round each axis)
+    const b = { x: 0, z: 0, vx: 0, vz: 0, y: BR, vy: 0, wx: 0, wy: 0, wz: 0 };
     const goals = [0, 0];
     let left = TIME, pause = 0, done = false, golden = false;
 
     function reset() {
-      Object.assign(b, { x: 0, z: 0, vx: 0, vz: 0 });
-      for (const c of players) { [c.x, c.z] = c.home; c.vx = c.vz = 0; c.dash = 0; c.actor.place(c.x, 0, c.z, c.s ? -Math.PI / 2 : Math.PI / 2); c.moving = false; c.actor.play('Idle'); }
+      Object.assign(b, { x: 0, z: 0, vx: 0, vz: 0, y: BR + 3, vy: 0, wx: 0, wy: 0, wz: 0 });      // dropped in from the air
+      for (const c of players) { [c.x, c.z] = c.home; c.vx = c.vz = 0; c.dash = 0; c.kick = 0; c.face = c.s ? -Math.PI / 2 : Math.PI / 2; c.actor.place(c.x, 0, c.z, c.s ? -Math.PI / 2 : Math.PI / 2); c.moving = false; c.actor.play('Idle'); }
       pause = 1.5;
     }
     const hud = () => ctx.hud(`<div class="bar">${chip({ name: t.name(0), color: COLORS[0] })}<span class="pill big">${goals[0]} - ${goals[1]}</span>${chip({ name: t.name(1), color: COLORS[1] })}<span class="pill">⏱ ${Math.ceil(left)}</span></div>`);
@@ -87,11 +97,12 @@ export default {
       if (Math.abs(tz) > D - PR || Math.abs(tx) > W - PR) { tx = b.x * .8; tz = b.z - Math.sign(b.z || 1) * 1.9; }
       const behind = (b.x - c.x) * dx + (b.z - c.z) * dz > 0;
       if (behind && Math.hypot(c.x - tx, c.z - tz) < 1.6) { tx = b.x; tz = b.z; if (ctx.rng() < .1 && c.cool <= 0) return { press: 'dash' }; }
+      if (behind && c.kickCool <= 0 && Math.hypot(b.x - c.x, b.z - c.z) < REACH - .2 && b.y < BR + 1.5 && ctx.rng() < .5) return { press: 'kick' };
       else if (!behind) tz += c.z > b.z ? 2.4 : -2.4;
       const mx = tx - c.x, mz = tz - c.z, m = Math.hypot(mx, mz) || 1;
       return { stick: [mx / m, mz / m] };
     }
-    players.forEach(c => ctx.view(c.id, { k: 'stick', title: `Equipo ${c.s ? 'azul 🔵 (atacas a la izquierda)' : 'rojo 🔴 (atacas a la derecha)'}`, buttons: [{ id: 'dash', label: '💨 Placaje' }], bot: () => botMove(c), botEvery: .15 }));
+    players.forEach(c => ctx.view(c.id, { k: 'stick', title: `Equipo ${c.s ? 'rojo 🔴 (atacas a la izquierda)' : 'azul 🔵 (atacas a la derecha)'}`, buttons: [{ id: 'kick', label: '⚽ Patada' }, { id: 'dash', label: '💨 Placaje' }], bot: () => botMove(c), botEvery: .15 }));
 
     function goal(side) {
       goals[side]++;
@@ -110,14 +121,86 @@ export default {
       ctx.end({ winners: s < 0 ? [] : t.ids(s), scores: Object.fromEntries(players.map(c => [c.id, goals[c.s]])), title: s < 0 ? `Empate ${goals[0]}-${goals[1]}` : `¡Gana ${t.name(s)} ${goals[s]}-${goals[1 - s]}!` });
     }
 
-    function bump(a, bx, mass, dist) {
-      const dx = bx.x - a.x, dz = bx.z - a.z, d = Math.hypot(dx, dz) || .001;
-      if (d >= dist) return false;
-      const nx = dx / d, nz = dz / d, overlap = dist - d;
-      a.x -= nx * overlap * mass; a.z -= nz * overlap * mass; bx.x += nx * overlap * (1 - mass); bx.z += nz * overlap * (1 - mass);
-      const rel = (a.vx - bx.vx) * nx + (a.vz - bx.vz) * nz;
-      if (rel > 0) { bx.vx += nx * rel * (1 - mass) * 1.7; bx.vz += nz * rel * (1 - mass) * 1.7; a.vx -= nx * rel * mass; a.vz -= nz * rel * mass; }
+    // two players shoulder each other out of the way
+    function bump(a, o) {
+      const dx = o.x - a.x, dz = o.z - a.z, d = Math.hypot(dx, dz) || .001;
+      if (d >= PR * 2) return;
+      const nx = dx / d, nz = dz / d, overlap = (PR * 2 - d) / 2;
+      a.x -= nx * overlap; a.z -= nz * overlap; o.x += nx * overlap; o.z += nz * overlap;
+    }
+
+    // the ball against a player: an upright capsule, so it can also bounce off a head or sail over it
+    function touch(c) {
+      const dx = b.x - c.x, dy = b.y - clamp(b.y, PR, 1.7), dz = b.z - c.z, d = Math.hypot(dx, dy, dz) || .001;
+      if (d >= PR + BR) return false;
+      const nx = dx / d, ny = dy / d, nz = dz / d, overlap = PR + BR - d;
+      b.x += nx * overlap * .8; b.y += ny * overlap * .8; b.z += nz * overlap * .8;
+      c.x -= nx * overlap * .2; c.z -= nz * overlap * .2;
+      const closing = (b.vx - c.vx) * nx + b.vy * ny + (b.vz - c.vz) * nz;
+      if (closing < 0) {
+        const j = -closing * (c.dash > 0 ? 1.8 : 1.35);
+        b.vx += nx * j; b.vy += ny * j; b.vz += nz * j;
+        if (c.dash > 0) b.vy += 3;
+        b.vy = Math.min(b.vy, 8);                                   // bodies never launch it into orbit
+        if (-closing > 7) ctx.sound('hit');
+      }
       return true;
+    }
+
+    // A kick: the faster the ball comes in, the harder and higher it goes back; running adds power,
+    // and striking across the ball gives it swerve.
+    function strike(c) {
+      const dx = b.x - c.x, dz = b.z - c.z, d = Math.hypot(dx, dz) || .001;
+      if (d > REACH || b.y > BR + 2.2) return false;
+      const fx = Math.sin(c.face), fz = Math.cos(c.face);
+      let ax = dx / d * .65 + fx * .35, az = dz / d * .65 + fz * .35;
+      const a = Math.hypot(ax, az) || 1;
+      ax /= a; az /= a;
+      const incoming = Math.max(0, -(b.vx * ax + b.vz * az));
+      const run = Math.max(0, c.vx * ax + c.vz * az);
+      const power = 10 + run * .55 + incoming * .6;
+      const across = c.vx * -az + c.vz * ax;                       // sideways movement while striking
+      b.vx = ax * power; b.vz = az * power;
+      b.vy = clamp(3 + incoming * .25 + run * .2 - Math.max(0, b.y - BR) * 2.5, -4, 9);      // a volley is driven down, not up
+      b.wx = az * power * .25; b.wz = -ax * power * .25;          // backspin off the boot
+      b.wy = clamp(across * 1.6 + b.wy * .4, -12, 12);
+      ctx.sound('hit');
+      ctx.buzz(c.id);
+      return true;
+    }
+
+    function flight(dt) {
+      const air = b.y > BR + .02;
+      if (air) {
+        // spin bends the path (Magnus) and the air slows it down
+        const k = .035;
+        const ax = (b.wy * b.vz - b.wz * b.vy) * k, ay = (b.wz * b.vx - b.wx * b.vz) * k, az = (b.wx * b.vy - b.wy * b.vx) * k;
+        b.vx += ax * dt; b.vy += ay * dt; b.vz += az * dt;
+        const drag = Math.exp(-dt * .22);
+        b.vx *= drag; b.vz *= drag;
+      }
+      b.vy -= GRAVITY * dt;
+      b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
+      if (b.y <= BR) {
+        b.y = BR;
+        if (b.vy < -2.5) { if (b.vy < -6) ctx.sound('pop'); b.vy *= -BOUNCE; }
+        else b.vy = 0;
+        // grass grips the ball: sliding turns into rolling
+        const slipX = b.vx + b.wz * BR, slipZ = b.vz - b.wx * BR, grip = Math.min(1, dt * 9) / 2.5;
+        const dvx = -slipX * grip, dvz = -slipZ * grip;
+        b.vx += dvx; b.vz += dvz;
+        b.wx -= 1.5 * dvz / BR; b.wz += 1.5 * dvx / BR;
+        const roll = Math.exp(-dt * .55);
+        b.vx *= roll; b.vz *= roll; b.wx *= roll; b.wz *= roll;
+        b.wy *= Math.exp(-dt * 2.5);
+      }
+    }
+
+    const spin = new THREE.Vector3();
+    function turnBall(dt) {
+      spin.set(b.wx, b.wy, b.wz);
+      const rate = spin.length();
+      if (rate > .01) ball.rotateOnWorldAxis(spin.divideScalar(rate), rate * dt);
     }
 
     reset();
@@ -127,7 +210,8 @@ export default {
         const c = players.find(c => c.id === id);
         if (!c) return;
         if (msg.stick) c.input = [clamp(+msg.stick[0] || 0, -1, 1), clamp(+msg.stick[1] || 0, -1, 1)];
-        if (msg.press === 'dash' && c.cool <= 0) { c.dash = .25; c.cool = 1.6; c.actor.play('Unarmed_Melee_Attack_Kick', true, .5); ctx.sound('swish'); }
+        if (msg.press === 'kick' && c.kickCool <= 0 && pause <= 0) { c.kick = .22; c.kickCool = .6; c.actor.avatar?.kick?.(); ctx.sound('swish'); }
+        if (msg.press === 'dash' && c.cool <= 0) { c.dash = .25; c.cool = 1.6; ctx.sound('swish'); }
       },
       tick(dt) {
         if (done) return;
@@ -136,30 +220,38 @@ export default {
         left -= dt;
         for (const c of players) {
           const [ix, iz] = c.input, speed = c.dash > 0 ? 13 : 6;
-          c.cool -= dt; c.dash -= dt;
+          c.cool -= dt; c.dash -= dt; c.kickCool -= dt;
           c.vx += (ix * speed - c.vx) * Math.min(1, dt * 9);
           c.vz += (iz * speed - c.vz) * Math.min(1, dt * 9);
           c.x = clamp(c.x + c.vx * dt, -W + PR, W - PR);
           c.z = clamp(c.z + c.vz * dt, -D + PR, D - PR);
+          if (Math.hypot(c.vx, c.vz) > 1) c.face = Math.atan2(c.vx, c.vz);
         }
-        for (let i = 0; i < players.length; i++) for (let j = i + 1; j < players.length; j++) bump(players[i], players[j], .5, PR * 2);
-        for (const c of players) if (bump(c, b, .4, PR + BR) && c.dash > 0) { b.vx += c.vx * .5; b.vz += c.vz * .5; c.dash = 0; ctx.sound('hit'); for (const o of players) if (o !== c && Math.hypot(o.x - b.x, o.z - b.z) < PR + BR + .3) o.actor.play('Hit', true, .5); }
+        for (let i = 0; i < players.length; i++) for (let j = i + 1; j < players.length; j++) bump(players[i], players[j]);
+        // the boot stays live for a moment, so a kick pressed a little early still connects
+        for (const c of players) if (c.kick > 0) c.kick = strike(c) ? 0 : c.kick - dt;
+        // small steps, so a hard shot never passes through anything
+        for (let n = 0; n < 3; n++) {
+          flight(dt / 3);
+          for (const c of players) if (touch(c) && c.dash > 0) { c.dash = 0; ctx.sound('hit'); }
+          if (Math.abs(b.z) > D - BR) { b.z = Math.sign(b.z) * (D - BR); b.vz *= -.75; b.wy *= .5; }
+          // past the posts or over the bar the ball comes back off the boards
+          const mouth = Math.abs(b.z) < GOAL - BR * .4 && b.y < BAR - BR * .3;
+          if (Math.abs(b.x) > W - BR && !mouth && Math.abs(b.x) < W) { b.x = Math.sign(b.x) * (W - BR); b.vx *= -.75; if (b.y > BAR - BR) ctx.sound('pop'); }
+        }
         const speed = Math.hypot(b.vx, b.vz);
-        if (speed > 15) { b.vx *= 15 / speed; b.vz *= 15 / speed; }
-        b.x += b.vx * dt; b.z += b.vz * dt;
-        b.vx *= Math.exp(-dt * .7); b.vz *= Math.exp(-dt * .7);
-        if (Math.abs(b.z) > D - BR) { b.z = Math.sign(b.z) * (D - BR); b.vz *= -.75; }
-        if (Math.abs(b.x) > W - BR && Math.abs(b.z) > GOAL - BR * .6) { b.x = Math.sign(b.x) * (W - BR); b.vx *= -.75; }
+        if (speed > 22) { b.vx *= 22 / speed; b.vz *= 22 / speed; }
         // the field curves up slightly at the edges, so the ball never gets stuck against a wall
-        if (Math.abs(b.z) > D - BR - 1) b.vz -= Math.sign(b.z) * 5 * dt;
-        if (Math.abs(b.x) > W - BR - 1 && Math.abs(b.z) > GOAL - BR) { b.vx -= Math.sign(b.x) * 5 * dt; b.vz -= Math.sign(b.z) * 5 * dt; }
-        ball.position.set(b.x, BR, b.z);
+        if (b.y < BR + .1) {
+          if (Math.abs(b.z) > D - BR - 1) b.vz -= Math.sign(b.z) * 5 * dt;
+          if (Math.abs(b.x) > W - BR - 1 && Math.abs(b.z) > GOAL - BR) { b.vx -= Math.sign(b.x) * 5 * dt; b.vz -= Math.sign(b.z) * 5 * dt; }
+        }
+        ball.position.set(b.x, b.y, b.z);
+        turnBall(dt);
         ctx.stage.camera([b.x * .28, 21, 16 + b.z * .2], [b.x * .34, 0, .6 + b.z * .25]);
-        ball.rotation.z -= b.vx * dt / BR;
-        ball.rotation.x += b.vz * dt / BR;
         for (const c of players) {
           const moving = Math.hypot(c.vx, c.vz) > 1;
-          if (moving) c.actor.group.rotation.y = Math.atan2(c.vx, c.vz);
+          c.actor.group.rotation.y = c.face;
           if (moving !== c.moving) { c.moving = moving; c.actor.play(moving ? 'Running_A' : 'Idle'); }
           c.actor.group.position.set(c.x, 0, c.z);
         }

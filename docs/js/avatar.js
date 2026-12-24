@@ -93,7 +93,28 @@ export function createAvatar(look) {
   const group = new THREE.Group();
   const inner = new THREE.Group();
   group.add(inner);
-  let current = { name: 'Idle', once: false }, version = 0, rig = null;
+  let current = { name: 'Idle', once: false }, version = 0, rig = null, kicking = 0, moved = [];
+
+  // The pack has no kick, so the right leg is swung by hand on top of whatever is playing.
+  // (The feet are not children of the legs in this skeleton: the foot is carried round the hip with them.)
+  const KICK = .42;
+  function swing() {
+    const leg = inner.getObjectByName('UpperLegR'), foot = inner.getObjectByName('FootR');
+    if (!leg || !foot) return;
+    const t = 1 - kicking / KICK;                                   // wind back, strike, follow through
+    const angle = t < .25 ? .8 * (t / .25) : t < .55 ? .8 - 2.4 * ((t - .25) / .3) : -1.6 * (1 - (t - .55) / .45);
+    group.updateMatrixWorld(true);
+    moved = [leg, foot].map(bone => ({ bone, q: bone.quaternion.clone(), p: bone.position.clone() }));
+    const axis = new THREE.Vector3(1, 0, 0).applyQuaternion(group.getWorldQuaternion(new THREE.Quaternion()));
+    const turn = new THREE.Quaternion().setFromAxisAngle(axis, angle);
+    const hip = leg.getWorldPosition(new THREE.Vector3());
+    const at = foot.getWorldPosition(new THREE.Vector3()).sub(hip).applyQuaternion(turn).add(hip);
+    for (const bone of [leg, foot]) {
+      const parent = bone.parent.getWorldQuaternion(new THREE.Quaternion());
+      bone.quaternion.premultiply(parent.clone().invert().multiply(turn).multiply(parent));
+    }
+    foot.position.copy(foot.parent.worldToLocal(at));
+  }
 
   function start(fade) {
     if (!rig) return;
@@ -180,7 +201,13 @@ export function createAvatar(look) {
       current = { name, once };
       start(fade);
     },
-    update(dt) { rig?.mixer.update(dt); },
+    update(dt) {
+      for (const m of moved) { m.bone.quaternion.copy(m.q); m.bone.position.copy(m.p); }
+      moved = [];
+      rig?.mixer.update(dt);
+      if (kicking > 0) { swing(); kicking -= dt; }
+    },
+    kick() { kicking = KICK; },
     // play the current movement faster or slower, to match the feet to the ground
     pace(k) { if (rig?.action) rig.action.timeScale = rig.base * k; },
   };

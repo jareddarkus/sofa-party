@@ -158,6 +158,27 @@ function openSky() {
   return { root, night: false, colors: SKY.day, fog: [130, 330], react() {}, update(dt, camera) { dome.position.copy(camera.position); } };
 }
 
+// the title exactly as on the first screen: white board, black "We", orange "Party", with depth
+function logo(width) {
+  if (!globalThis.document) return new THREE.Object3D();
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024; canvas.height = 320;
+  const g = canvas.getContext('2d');
+  g.fillStyle = '#fff';
+  g.beginPath(); g.roundRect(6, 6, 1012, 308, 60); g.fill();
+  g.font = '900 220px Nunito, "Segoe UI", system-ui, sans-serif';
+  g.textBaseline = 'middle';
+  const we = g.measureText('We').width, start = (1024 - we - g.measureText('Party').width) / 2;
+  for (const [text, x, face, depth] of [['We', start, '#111111', '#cfcad8'], ['Party', start + we, '#ff8a1f', '#c65f06']]) {
+    g.fillStyle = depth; g.fillText(text, x, 168);
+    g.fillStyle = face; g.fillText(text, x, 156);
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  return new THREE.Mesh(new THREE.PlaneGeometry(width, width * 320 / 1024), new THREE.MeshBasicMaterial({ map, transparent: true, toneMapped: false, fog: false }));
+}
+
 export function createScenery(game, stage) {
   if (game === 'planes') return openSky();
   const sea = game === 'sumo';
@@ -227,7 +248,7 @@ export function createScenery(game, stage) {
     root.add(m);
   }
   for (const [i, sx] of [-1, 1].entries()) for (let j = 0; j < 3; j++) root.add(prop(`props/flag_${['red', 'blue', 'yellow', 'green'][(i * 2 + j) % 4]}`, { at: [sx * (x - .2 - j * 2.6), ground + .8, back - .3], h: 1.7, shadow: false }));
-  const screen = label('🏆 WEPARTY 🏆', { size: 1.3, width: 6, bg: '#2f2957', color: '#ffe08a' });
+  const screen = logo(6.4);
   screen.position.set(0, ground + 4.6, back - 4.6);
   root.add(screen);
 

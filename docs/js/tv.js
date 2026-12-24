@@ -53,8 +53,7 @@ function dress(name) {
   }
   scenery = createScenery(name, stage);
   scene.add(scenery.root);
-  dressFloors(scenery.root);
-  dressFloors(stage.root);
+  dressFloors(scenery.root, stage.root);
   const night = scenery.night;
   hemi.intensity = night ? .85 : 1.75;
   sun.intensity = night ? .9 : 2.5;

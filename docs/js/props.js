@@ -4,7 +4,7 @@ import * as THREE from '../vendor/three.module.js';
 const cache = new Map();
 let loader;
 
-function load(name) {
+export function load(name) {
   if (!cache.has(name)) cache.set(name, (async () => {
     loader ??= new (await import('../vendor/addons/loaders/GLTFLoader.js')).GLTFLoader();
     const { scene } = await loader.loadAsync(new URL(`../assets/props/${name}${name.endsWith('.glb') ? '' : '.gltf'}`, import.meta.url).href);

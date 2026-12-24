@@ -15,16 +15,16 @@ export default {
   create(ctx) {
     const def = ctx.pick(TRACKS), track = buildTrack(def);
     ctx.stage.sky = def.sky;
-    world(ctx.stage, track, def, ctx.rng);
+    const scene = world(ctx.stage, track, def, ctx.rng);
     const n = ctx.players.length;
 
     const karts = ctx.players.map((p, i) => {
       const index = -8 - Math.floor(i / 2) * 7, side = i % 2 ? 3 : -3, s = track.sample(index);
-      const model = car(p.color);
+      const model = car(p.color, i);
       ctx.stage.add(model.g);
-      const driver = ctx.stage.actor(p, .85);
+      const driver = ctx.stage.actor(p, .8);
       driver.idle = 'Sit_Chair_Idle';
-      driver.place(0, .55, -.4).play('Sit_Chair_Idle');
+      driver.place(0, .5, -.35).play('Sit_Chair_Idle');
       model.body.add(driver.group);
       const tag = label(p.name, { size: .45, bg: p.color, color: '#fff', width: 4 });
       tag.userData.isTag = true;
@@ -357,6 +357,7 @@ export default {
         } else if (Math.ceil(before) !== Math.ceil(time)) ctx.sound('tick');
         karts.forEach(k => draw(k, dt));
         cameras(dt);
+        scene.update(dt);
         if (ctx.time >= hudAt) { hudAt = ctx.time + .1; hud(); }
         const racers = humans.length ? humans : karts;
         if (racers.every(k => k.done) || (firstAt !== null && time - firstAt > 20) || time > 240) finish();

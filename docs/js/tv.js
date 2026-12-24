@@ -571,7 +571,10 @@ function draw3d() {
     windowCamera.lookAt(...view.look);
     scenery?.update(0, windowCamera);
     stage.billboard(windowCamera);
-    for (const o of stage.root.children) if (o.userData.isTag) o.quaternion.copy(windowCamera.quaternion);
+    for (const o of stage.root.children) if (o.userData.isTag) {
+      o.quaternion.copy(windowCamera.quaternion);
+      o.scale.setScalar(Math.max(.25, Math.min(1.4, windowCamera.position.distanceTo(o.position) / 22)));     // never huge up close
+    }
     if (view.hide) view.hide.visible = false;
     renderer.shadowMap.autoUpdate = i === 0;
     renderer.render(scene, windowCamera);

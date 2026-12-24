@@ -65,7 +65,7 @@ const SHIRTS = ['#ef6f6c', '#4f8fe0', '#4fb286', '#f7d154', '#8d7bd6', '#f59a4a'
 const SKINS = ['#ffdcc0', '#f5c9a3', '#e0a97e', '#b97a52', '#8a5638'];
 const HAIRS = ['#2b2030', '#5a3825', '#a0622d', '#e2b554', '#c9564b', '#dfe4ea'];
 
-function audience(seats) {
+export function audience(seats) {
   const n = seats.length, group = new THREE.Group();
   const part = (geometry, count, colors) => {
     const m = new THREE.InstancedMesh(geometry, std('#ffffff'), count);
@@ -136,7 +136,7 @@ function audience(seats) {
 }
 
 // stepped stand facing +z, `width` wide; returns it and the seats on it in world space
-function stand(width, rows, accent) {
+export function stand(width, rows, accent) {
   const group = new THREE.Group(), seats = [];
   const concrete = std('#cfc6e8'), trim = std(accent), dark = std('#5b4f86');
   const put = (w, h, d, mat, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); b.position.set(x, y, z); b.receiveShadow = true; group.add(b); return b; };

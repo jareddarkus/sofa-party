@@ -41,7 +41,8 @@ export default {
       stage.add(blade);
       actor.group.visible = blade.visible = false;
       actor.fx = null;                          // no reaction bubbles: they would cover half a window
-      return { p, id: p.id, actor, blade };
+      const pose = { forward: new THREE.Vector3(), right: new THREE.Vector3(), feet: [new THREE.Vector3(), new THREE.Vector3()], hand: new THREE.Vector3(), fist: new THREE.Vector3(), twist: .6, crouch: .12, shift: 0, pitch: 0, roll: 0 };
+      return { p, id: p.id, actor, blade, pose };
     });
 
     const queue = ctx.shuffle(fighters), out = [];
@@ -72,10 +73,13 @@ export default {
       for (const f of fighters) f.actor.group.visible = f.blade.visible = f === a || f === b;
       [a, b].forEach((f, i) => {
         f.side = i ? -1 : 1;                      // +1 starts on the near end and looks towards -z
-        Object.assign(f, { dir: unit([0, .75, .65]), want: unit([0, .75, .65]), flat: [0, 0, 1], cutting: null, cool: 0, stun: 0, fall: null, wet: false, bot: { next: 1 + ctx.rng() * 1.5, move: null, send: 0 } });
+        Object.assign(f, { dir: unit([0, .75, .65]), want: unit([0, .75, .65]), flat: [0, 0, 1], cutting: null, cool: 0, stun: 0, attack: 0, hurt: 0, walk: 0, at: 0, fall: null, wet: false, bot: { next: 1 + ctx.rng() * 1.5, move: null, send: 0 } });
         f.actor.group.rotation.set(0, 0, 0);
-        f.actor.place(0, 0, spot(f), f.side > 0 ? Math.PI : 0);
+        f.at = spot(f);
+        f.actor.place(0, 0, f.at, f.side > 0 ? Math.PI : 0);
         f.actor.play('Idle');
+        f.actor.pose = 'fence';                       // the footwork is ours, not the walking clip
+        f.pose.fist.set(0, 0, 0);
       });
       for (const f of fighters) ctx.view(f.id, f === a || f === b
         ? { k: 'sword', title: '¡En guardia!', botEvery: 0 }
@@ -106,19 +110,21 @@ export default {
       const o = other(f);
       f.cutting = null;
       f.cool = .5;
-      f.actor.play('Interact', true, .3);
+      f.attack = .5;
+      f.actor.feel('angry', .55);
       ctx.sound('swish');
       const at = duel.mid;
       if (o.stun <= 0 && blocks(o.want, cut)) {
         f.stun = .9;                               // the sword bounces off and the way is open
-        f.actor.play('Hit', true, .6);
+        f.hurt = .5;
+        o.actor.feel('happy', .7);
         stage.fx.hit(0, 1.7, at);
         ctx.sound('clang');
         ctx.buzz(f.id); ctx.buzz(o.id);
         return;
       }
       duel.mid -= f.side * PUSH;                   // forward for f is -z when f stands at +z
-      o.actor.play('Hit', true, .45);
+      o.hurt = .6;
       o.actor.feel('surprised', .9);
       o.stun = Math.max(o.stun, .25);
       stage.fx.hit(0, 1.3, spot(o));
@@ -131,9 +137,11 @@ export default {
       duel.over = true;
       out.push(o);
       o.fall = { vy: 4, y: 0, z: spot(o), vz: o.side * 3.5 };
+      for (const x of [f, o]) x.actor.avatar?.fence(null);
       o.actor.play('Jump_Idle');
       o.actor.feel('surprised', 3);
       f.actor.play('Cheer');
+      f.blade.visible = false;
       ctx.sound('fall');
       ctx.sound('goal');
       ctx.buzz(o.id);
@@ -175,20 +183,51 @@ export default {
     }
 
     const basis = new THREE.Matrix4(), side = new THREE.Vector3();
+    let clock = 0;
     function place(f, dt) {
-      const z = f.fall ? f.fall.z : spot(f), g = f.actor.group;
-      if (!f.fall) g.position.set(0, 0, z);
+      const g = f.actor.group, s = f.pose;
+      f.attack -= dt; f.hurt -= dt;
       f.dir = mix(f.dir, f.want, Math.min(1, dt * 28));
       let shown = f.dir;
       if (f.stun > .45) shown = mix(f.dir, [f.dir[0], .9, -.5], .7);      // knocked back
+      // gliding to the new spot with quick little steps
+      const was = f.at;
+      if (!f.fall) f.at += (spot(f) - f.at) * Math.min(1, dt * 7);
+      const moving = Math.min(1, Math.abs(f.at - was) / Math.max(dt, .001) / 1.2);
+      f.walk += dt * (moving > .08 ? 17 : 5);
+      if (!f.fall) g.position.set(0, 0, f.at);
+
+      const lunge = f.attack > 0 ? Math.sin(Math.min(1, (.5 - f.attack) / .5) * Math.PI) : 0;
+      const hurt = Math.max(0, Math.min(1, f.hurt / .5));
+      const ease = Math.min(1, dt * 16), to = (k, v) => s[k] += (v - s[k]) * ease;
+      const breathe = Math.sin(clock * 5 + f.side);
+      to('twist', .6 - lunge * .25 + shown[0] * .25);
+      to('crouch', .13 + breathe * .022 + lunge * .1 - hurt * .05);
+      to('shift', lunge * .3 - hurt * .26);
+      to('pitch', .14 + lunge * .34 - hurt * .55 + shown[2] * .08 - Math.max(0, shown[1] - .7) * .5);
+      to('roll', shown[0] * .22 + Math.sin(f.walk * .5) * .03);
+
+      s.forward.set(0, 0, -f.side); s.right.set(f.side, 0, 0);
+      const step = Math.sin(f.walk), lift = moving > .08 ? .14 * moving : .012;
+      const foot = (i, ahead, out, up) => s.feet[i].set(0, .02 + up, f.at).addScaledVector(s.forward, ahead).addScaledVector(s.right, out);
+      // front foot lunges with the cut; the back one stays planted and takes the weight
+      foot(0, .4 + lunge * .55 - hurt * .2 + step * moving * .12, .14, Math.max(0, step) * lift + (f.attack > .25 ? lunge * .12 : 0));
+      foot(1, -.4 - hurt * .32 - step * moving * .12, -.24, Math.max(0, -step) * lift);
+      s.hand.set(0, 1.02 + shown[1] * .34 - s.crouch, f.at)
+        .addScaledVector(s.forward, .38 + shown[2] * .22 + lunge * .4 - hurt * .3)
+        .addScaledVector(s.right, .24 + shown[0] * .42);
+      if (!f.fall && !duel.over) f.actor.avatar?.fence(s);
+
       const up = world(f, shown).normalize(), face = world(f, f.flat);
       face.addScaledVector(up, -face.dot(up));
       if (face.lengthSq() < 1e-4) face.set(1, 0, 0).addScaledVector(up, -up.x);
       face.normalize();
       side.crossVectors(up, face);
       f.blade.quaternion.setFromRotationMatrix(basis.makeBasis(side, up, face));
-      // the hand follows the point a little, so cuts have some reach
-      f.blade.position.set(f.side * (.45 + shown[0] * .35), 1.25 + shown[1] * .25 + (f.fall?.y ?? 0), z - f.side * (.55 + shown[2] * .25));
+      // in the fist (or, with no body to hold it, where the fist would be)
+      if (s.fist.lengthSq()) f.blade.position.copy(s.fist).addScaledVector(up, .06);
+      else f.blade.position.copy(s.hand);
+      if (f.fall) f.blade.position.set(f.side * .45, 1.1 + f.fall.y, f.fall.z - f.side * .5);
     }
 
     // one window behind each duellist, so their right is the screen's right
@@ -209,6 +248,7 @@ export default {
         if (f && !done && vec(msg.b)) feed(f, msg.b, clamp(+msg.s || 0, 0, 40), msg.n);
       },
       tick(dt) {
+        clock += dt;
         for (let i = drops.length - 1; i >= 0; i--) {
           const d = drops[i];
           d.vy -= 18 * dt;

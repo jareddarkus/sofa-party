@@ -1,6 +1,7 @@
 // Player characters: Quaternius "Ultimate Animated Character Pack" (CC0). Every person is split into a head
 // (hair, hat, face) and a body (outfit) on one shared skeleton, so any head goes with any outfit.
 import { smooth } from './smooth.js';
+import { fencePose } from './fence.js';
 import * as THREE from '../vendor/three.module.js';
 import { GLTFLoader } from '../vendor/addons/loaders/GLTFLoader.js';
 import { clone } from '../vendor/addons/utils/SkeletonUtils.js';
@@ -136,7 +137,7 @@ export function createAvatar(look) {
   const group = new THREE.Group();
   const inner = new THREE.Group();
   group.add(inner);
-  let current = { name: 'Idle', once: false }, version = 0, rig = null, kicking = 0, moved = [];
+  let current = { name: 'Idle', once: false }, version = 0, rig = null, kicking = 0, moved = [], stance = null;
   let feeling = null, felt = 0, faces = null;
   function show() {
     if (!faces) return;
@@ -281,7 +282,10 @@ export function createAvatar(look) {
       moved = [];
       rig?.mixer.update(dt);
       if (kicking > 0) { swing(); kicking -= dt; }
+      inner.rotation.y = stance?.twist ?? 0;          // side on, sword shoulder forward
+      if (stance && rig) moved = fencePose(inner, stance);
     },
+    fence(s) { stance = s; },
     kick() { kicking = KICK; },
     // play the current movement faster or slower, to match the feet to the ground
     pace(k) { if (rig?.action) rig.action.timeScale = rig.base * k; },

@@ -3,6 +3,7 @@ import { LOCK_MS } from './howto.js';
 import { gamepad, updatePad } from './gamepad.js';
 import { askMotion, granted } from './motion.js';
 import { pointerBar, pointerOff } from './pointer.js';
+import { swordPad } from './sword.js';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const head = v => (v.title ? `<h2>${esc(v.title)}</h2>` : '') + (v.text ? `<p>${esc(v.text)}</p>` : '');
 const card = c => c === '??' ? '<span class="playing">?</span>' : `<span class="playing ${/[♥♦]/.test(c) ? 'red' : ''}">${esc(c)}</span>`;
@@ -22,7 +23,7 @@ function howto(main, v, io) {
 export function renderView(main, v, io) {
   // continuous controls stay in place while only their text changes
   const signature = v.k + (v.kart ? 'kart' : '') + JSON.stringify(v.buttons ?? '') + (v.hold ?? '') + (v.round ?? '');
-  if (['stick', 'swing', 'aim', 'draw'].includes(v.k) && main.dataset.sig === signature && main.firstElementChild?.dataset.live) {
+  if (['stick', 'swing', 'aim', 'draw', 'sword'].includes(v.k) && main.dataset.sig === signature && main.firstElementChild?.dataset.live) {
     const h = main.querySelector('.head');
     if (h) h.innerHTML = head(v);
     if (v.k === 'stick') updatePad(main, v);
@@ -72,6 +73,7 @@ export function renderView(main, v, io) {
   } else if (v.k === 'draw') drawing(main, set, io);
   else if (v.k === 'swing') swing(main, set, v, io);
   else if (v.k === 'aim') aim(main, set, io);
+  else if (v.k === 'sword') swordPad(main, v, io);
   else if (v.k === 'stick') { main.className = ''; gamepad(main, v, io); }
 }
 

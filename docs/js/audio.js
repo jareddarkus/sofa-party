@@ -40,6 +40,7 @@ const SFX = {
   pop: () => tone(300, { dur: .1, to: 560 }),
   tick: () => tone(520, { dur: .05, vol: .15 }),
   fall: () => tone(520, { dur: .9, to: 90, vol: .25 }),
+  clang: () => { tone(1250, { dur: .18, type: 'square', vol: .12, to: 900 }); tone(2100, { dur: .3, type: 'triangle', vol: .12 }); noise({ dur: .08, freq: 2600, vol: .3 }); },
   swish: () => noise({ dur: .25, freq: 1200, vol: .25 }),
   pins: () => { for (let i = 0; i < 7; i++) noise({ at: i * .03, dur: .12, freq: 400 + Math.random() * 900, vol: .35 }); },
   goal: () => { [330, 392, 494, 659].forEach((f, i) => tone(f, { at: i * .09, dur: .4, type: 'triangle', vol: .2 })); },

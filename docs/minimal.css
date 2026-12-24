@@ -110,3 +110,10 @@ button.big{font-size:18px;padding:1em;border-radius:16px}
 .count2 .n1,.count3 .n1,.count3 .n2,.kart .k-item{background:#23252e}
 .count1 .round.down,.count2 .n0.down,.count3 .n0.down,.kart .k-drift.down{filter:brightness(1.25);background:var(--me,var(--blue))}
 .kart .k-item.full{background:#fff;color:#111216;animation:none}
+
+/* the sword */
+.swordpad{position:fixed;inset:0;z-index:5;background:#111216;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:16px;padding:calc(env(safe-area-inset-top) + 56px) 20px calc(env(safe-area-inset-bottom) + 24px);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.swordpad p{margin:0;text-align:center;opacity:.65;font-size:15px}
+.swordpad .blade{width:min(72vw,300px);aspect-ratio:1;border-radius:50%;background:#1d1f27;position:relative;touch-action:none}
+.swordpad .blade i{position:absolute;left:calc(50% - 6px);bottom:50%;width:12px;height:44%;border-radius:6px;background:#fff;transform-origin:50% 100%}
+.swordpad button{width:100%;max-width:340px;min-height:64px;font-size:20px;background:#fff;color:#17181c}

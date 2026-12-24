@@ -14,7 +14,7 @@ const LETTERS = [
   ['M9 2 L8 50 M8 79 L8 79.5', 16, 'party', 10, -2, 'M5 18 Q3 -3 12.5 -2 M4.5 79 Q4.5 74.5 9.5 74.5'],
 ];
 const INK = '#241c4a';
-const FILL = { we: ['#2b2b36', '#000000'], party: ['#2f8cff', '#2457d6'] };
+const FILL = { we: ['#ffd21f', '#e8970c'], party: ['#ff4f9d', '#d42a78'] };
 
 const star = (x, y, r, colour, turn = 0) => {
   const at = Array.from({ length: 10 }, (_, i) => { const a = turn + i * Math.PI / 5, k = i % 2 ? r * .46 : r; return `${(x + Math.sin(a) * k).toFixed(1)},${(y - Math.cos(a) * k).toFixed(1)}`; });
@@ -33,9 +33,8 @@ export function logoSVG(size = null) {
   const layer = draw => placed.map(l => `<g class="lt" style="animation-delay:${l.i * .09}s"><g transform="${l.at}" fill="none" stroke-linecap="round" stroke-linejoin="round">${draw(l)}</g></g>`).join('');
   const line = (d, colour, w, extra = '') => `<path d="${d}" stroke="${colour}" stroke-width="${w}" ${extra}/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${height}"${size ? ` width="${size}" height="${size * height / width}"` : ''} aria-label="WeParty!" role="img">
-<defs><linearGradient id="wp-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff27a"/><stop offset="1" stop-color="#ff9f1c"/></linearGradient></defs>
 ${layer(l => line(l.d, INK, 46, 'transform="translate(0 10)"') + line(l.d, INK, 46))}
-${layer(l => line(l.d, l.group === 'we' ? 'url(#wp-gold)' : '#ffffff', 35))}
+${layer(l => line(l.d, '#ffffff', 35))}
 ${layer(l => line(l.d, FILL[l.group][1], 22, 'transform="translate(0 2)"') + line(l.d, FILL[l.group][0], 19) + line(l.shine, '#ffffff', 4.5, 'opacity=".8"'))}
 ${star(24, 34, 19, '#ffd23f', -.3)}${star(width - 24, 40, 15, '#ff5fa2', .35)}${star(width - 62, 176, 11, '#4fe0c0', .2)}
 ${bit(70, 178, -24, '#ff5fa2')}${bit(width / 2 - 20, 18, 18, '#4fe0c0')}${bit(width / 2 + 52, 180, -12, '#ffd23f')}${bit(width - 130, 16, -30, '#8f6bff')}${bit(30, 120, 55, '#8f6bff')}

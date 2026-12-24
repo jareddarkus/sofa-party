@@ -18,6 +18,7 @@ export function wardrobe(main, start, done) {
     <button class="primary" id="ready">✔ ¡Listo!</button>`;
   const name = main.querySelector('#name');
   name.value = start.name;
+  if (start.name) name.style.display = 'none';          // already said on the way in
 
   const canvas = main.querySelector('#preview');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });

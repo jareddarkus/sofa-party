@@ -1,5 +1,5 @@
 import { logoSVG } from './logo.js';
-// The phone: sign in, dress your character, then act as the controller for whatever the TV asks.
+// The phone: say your name, dress your character, then act as the controller for whatever the TV asks.
 import { joinRoom } from './net.js';
 import { api } from './api.js';
 import { wardrobe } from './wardrobe.js';
@@ -17,7 +17,7 @@ const pid = params.get('pid') || (localStorage.pid ||= Math.random().toString(36
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 let me = { name: store.name || '', look: JSON.parse(store.look || 'null') };
-let user = null, conn = null, code = (params.get('r') || '').toUpperCase(), color = null;
+let conn = null, code = (params.get('r') || '').toUpperCase(), color = null;
 let lastView = null, joined = false, editing = false, leader = false;
 
 const screen = (html, centered = true) => {
@@ -47,34 +47,33 @@ function askCode() {
   };
 }
 
-async function account() {
-  if (localStorage.token && !params.get('pid')) {
-    try {
-      ({ user } = await api('me'));
-      me = { name: user.name, look: user.look ?? me.look };
-      return me.look ? connect() : edit();
-    } catch { /* fall through to sign-in */ }
-  }
-  if (store.guest && me.look) return connect();
+// only a name: the character last dressed under it comes back with it
+const known = () => JSON.parse(localStorage.looks || '{}');
+function remember() {
+  localStorage.looks = JSON.stringify({ ...known(), [me.name.toLowerCase()]: me.look });
+  api('save', me).catch(() => {});
+}
+
+function account() {
+  // a page that reloads itself in the middle of the party goes straight back in
+  if (sessionStorage.in === code && me.name && me.look) return connect();
   screen(`<h1>¡Hola! 👋</h1>
-    <input id="login" placeholder="Usuario o correo" autocomplete="username" autocapitalize="none">
-    <input id="pass" type="password" placeholder="Contraseña" autocomplete="current-password">
-    <div class="error" id="err"></div>
-    <button class="primary" id="in">Entrar</button>
-    <button id="new">Crear cuenta</button>
-    <button id="guest">Jugar como invitado</button>`);
-  const sign = async path => {
-    try {
-      const res = await api(path, { login: $('#login').value, password: $('#pass').value, look: me.look });
-      localStorage.token = res.token;
-      user = res.user;
-      me = { name: user.name, look: user.look ?? me.look };
-      me.look && path === 'login' ? connect() : edit();
-    } catch (e) { $('#err').textContent = e.message; }
+    <input id="login" maxlength="14" placeholder="Nombre de usuario" autocomplete="nickname" style="text-align:center;font-size:22px">
+    <button class="primary" id="in">Entrar</button>`);
+  $('#login').value = me.name === 'Jugador' ? '' : me.name;
+  const join = async () => {
+    const name = $('#login').value.trim();
+    if (!name) return $('#login').focus();
+    $('#in').disabled = true;
+    const mine = name.toLowerCase() === me.name.toLowerCase() ? me.look : null;
+    let look = null;
+    try { ({ look } = await api('look', { name })); } catch { /* no server: what this phone remembers will do */ }
+    me = { name, look: look ?? known()[name.toLowerCase()] ?? mine };
+    store.name = me.name;
+    me.look ? connect() : edit();
   };
-  $('#in').onclick = () => sign('login');
-  $('#new').onclick = () => sign('register');
-  $('#guest').onclick = () => { store.guest = 1; edit(); };
+  $('#in').onclick = join;
+  $('#login').onkeydown = e => e.key === 'Enter' && join();
 }
 
 function edit() {
@@ -84,10 +83,10 @@ function edit() {
   screen('', false);
   wardrobe(main, { name: me.name, look: me.look ?? randomLook() }, async result => {
     editing = false;
-    me = result;
+    me = { ...result, name: result.name.trim() || me.name };
     store.name = me.name;
     store.look = JSON.stringify(me.look);
-    if (user) api('save', me).catch(() => {});
+    remember();
     if (!conn) return connect();
     hello();
     header();
@@ -114,6 +113,8 @@ function connect() {
   joined = true;
   store.name = me.name ||= 'Jugador';
   store.look = JSON.stringify(me.look);
+  sessionStorage.in = code;
+  remember();
   header();
   waiting();
   conn = joinRoom(code, pid, {
@@ -126,7 +127,6 @@ function connect() {
       if (d.full) screen('<h2>La sala está llena</h2>');
       if (d.view) show(d.view);
       if (d.buzz && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(120);
-      if (d.result && user) api('save', { result: d.result }).catch(() => {});
     },
   });
 }

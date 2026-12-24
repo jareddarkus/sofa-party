@@ -1,62 +1,31 @@
-// Sofa Party backend: a room relay (one Durable Object per room) and simple accounts in D1.
+// Sofa Party backend: a room relay (one Durable Object per room) and each name's character in D1.
 const CORS = {
   'access-control-allow-origin': '*',
-  'access-control-allow-headers': 'content-type, authorization',
+  'access-control-allow-headers': 'content-type',
   'access-control-allow-methods': 'GET, POST, OPTIONS',
 };
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...CORS } });
 const hex = buf => [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
 const random = n => hex(crypto.getRandomValues(new Uint8Array(n)));
 
-async function hash(password, salt) {
-  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']);
-  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: 20000 }, key, 256));
-}
-
 let ready;
-const setup = db => ready ??= db.batch([
-  db.prepare('CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, username TEXT UNIQUE, email TEXT UNIQUE, salt TEXT, pass TEXT, name TEXT, look TEXT, wins INTEGER DEFAULT 0, played INTEGER DEFAULT 0)'),
-  db.prepare('CREATE TABLE IF NOT EXISTS sessions (token TEXT PRIMARY KEY, user TEXT)'),
-]).catch(e => { ready = null; throw e; });
+const setup = db => ready ??= db.prepare('CREATE TABLE IF NOT EXISTS players (name TEXT PRIMARY KEY, look TEXT)').run()
+  .catch(e => { ready = null; throw e; });
 
-const publicUser = u => ({ id: u.id, username: u.username, name: u.name, look: u.look ? JSON.parse(u.look) : null, wins: u.wins, played: u.played });
-
+// No accounts: a name is all there is, and the character somebody dressed up under it comes back with it.
 async function api(request, env, path) {
   await setup(env.DB);
   const body = request.method === 'POST' ? await request.json().catch(() => ({})) : {};
-  const session = async user => {
-    const token = random(24);
-    await env.DB.prepare('INSERT INTO sessions (token, user) VALUES (?, ?)').bind(token, user.id).run();
-    return json({ token, user: publicUser(user) });
-  };
-  if (path === '/api/register') {
-    const login = String(body.login ?? '').trim().toLowerCase(), password = String(body.password ?? '');
-    if (login.length < 2 || login.length > 80) return json({ error: 'Escribe un usuario o correo' }, 400);
-    if (password.length < 4) return json({ error: 'La contraseña necesita 4 letras o más' }, 400);
-    const isEmail = login.includes('@');
-    if (await env.DB.prepare('SELECT id FROM users WHERE username = ?1 OR email = ?1').bind(login).first()) return json({ error: 'Ese usuario ya existe' }, 409);
-    const salt = random(16);
-    const user = { id: random(12), username: isEmail ? null : login, email: isEmail ? login : null, name: String(body.name || login.split('@')[0]).slice(0, 14), look: body.look ? JSON.stringify(body.look).slice(0, 2000) : null, wins: 0, played: 0 };
-    await env.DB.prepare('INSERT INTO users (id, username, email, salt, pass, name, look) VALUES (?, ?, ?, ?, ?, ?, ?)')
-      .bind(user.id, user.username, user.email, salt, await hash(password, salt), user.name, user.look).run();
-    return session(user);
+  const name = String(body.name ?? '').trim().toLowerCase().slice(0, 14);
+  if (!name) return json({ error: 'Escribe tu nombre' }, 400);
+  if (path === '/api/look') {
+    const row = await env.DB.prepare('SELECT look FROM players WHERE name = ?').bind(name).first();
+    return json({ look: row ? JSON.parse(row.look) : null });
   }
-  if (path === '/api/login') {
-    const login = String(body.login ?? '').trim().toLowerCase();
-    const user = await env.DB.prepare('SELECT * FROM users WHERE username = ?1 OR email = ?1').bind(login).first();
-    if (!user || user.pass !== await hash(String(body.password ?? ''), user.salt)) return json({ error: 'Usuario o contraseña incorrectos' }, 401);
-    return session(user);
-  }
-  const token = (request.headers.get('authorization') ?? '').replace('Bearer ', '');
-  const user = token && await env.DB.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user WHERE s.token = ?').bind(token).first();
-  if (!user) return json({ error: 'Sesión caducada' }, 401);
-  if (path === '/api/me') return json({ user: publicUser(user) });
-  if (path === '/api/save') {
-    if (body.name) user.name = String(body.name).slice(0, 14);
-    if (body.look) user.look = JSON.stringify(body.look).slice(0, 2000);
-    if (body.result) { user.played += 1; if (body.result === 'win') user.wins += 1; }
-    await env.DB.prepare('UPDATE users SET name = ?, look = ?, wins = ?, played = ? WHERE id = ?').bind(user.name, user.look, user.wins, user.played, user.id).run();
-    return json({ user: publicUser(user) });
+  if (path === '/api/save' && body.look) {
+    await env.DB.prepare('INSERT INTO players (name, look) VALUES (?1, ?2) ON CONFLICT(name) DO UPDATE SET look = ?2')
+      .bind(name, JSON.stringify(body.look).slice(0, 2000)).run();
+    return json({ ok: true });
   }
   return json({ error: 'No existe' }, 404);
 }

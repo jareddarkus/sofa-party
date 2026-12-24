@@ -1,15 +1,9 @@
 import { SERVER } from './config.js';
+// gives up after a few seconds, so a slow server never keeps anyone out of the room
 export async function api(path, body) {
-  const token = localStorage.token;
-  let res;
-  try {
-    res = await fetch(`${SERVER}/api/${path}`, {
-      method: body ? 'POST' : 'GET',
-      headers: { ...(body && { 'content-type': 'application/json' }), ...(token && { authorization: `Bearer ${token}` }) },
-      body: body && JSON.stringify(body),
-    });
-  } catch { throw new Error('No hay conexión'); }
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) { if (res.status === 401 && path !== 'login') delete localStorage.token; throw new Error(data.error || 'Algo ha fallado'); }
-  return data;
+  const res = await fetch(`${SERVER}/api/${path}`, {
+    method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(5000),
+  });
+  if (!res.ok) throw new Error('Algo ha fallado');
+  return res.json();
 }

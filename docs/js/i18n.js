@@ -38,6 +38,7 @@ Piezas 3D=3D pieces
 Oculto=Hidden
 Visible=Shown
 Sonido=Sound
+Nombre de usuario=Username
 🙌 Saludar=🙌 Wave
 🎯 Centrar=🎯 Recentre
 Pantalla completa=Full screen

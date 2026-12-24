@@ -267,7 +267,8 @@ function lobbyCrowd() {
       actor = stage.actor(p);
       actor.place(9, 0, 1);
       lobbyActors.set(p.id, actor);
-    } else if (actor.avatar && actor.player.look !== p.look) actor.avatar.set(p.look);
+    } else if (actor.avatar && actor.shown !== p.look.id) actor.avatar.set(p.look);
+    actor.shown = p.look.id;                  // what is on screen, since p.look changes under the same player
     actor.player = p;
     const x = -.5 + (i % 4) * 1.9, z = i < 4 ? 1.2 : -1.4;
     if (Math.hypot(actor.group.position.x - x, actor.group.position.z - z) > .05) actor.walkTo(x, z, 3.2, () => actor.face(x * .4, 14).play('Cheer', true, 1.2));

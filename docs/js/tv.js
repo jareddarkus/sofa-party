@@ -29,6 +29,11 @@ const renderer = new THREE.WebGLRenderer({ canvas: $('#view'), antialias: true, 
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFShadowMap;                    // the kind that can be blurred
+// three.js softens shadows with five samples turned differently on every pixel, which shows up as dots.
+// Sixteen samples that stay put give a plain smooth gradient.
+THREE.ShaderChunk.shadowmap_pars_fragment = THREE.ShaderChunk.shadowmap_pars_fragment.replace(
+  /float phi = interleavedGradientNoise[^;]*;\s*shadow = \([\s\S]*?\) \* 0\.2;/,
+  'shadow = 0.0;\n for ( int i = 0; i < 16; i ++ ) shadow += texture( shadowMap, vec3( shadowCoord.xy + vogelDiskSample( i, 16, 0.0 ) * radius, shadowCoord.z ) );\n shadow /= 16.0;');
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(35, 1, .1, 300);
 renderer.toneMapping = THREE.NeutralToneMapping;
@@ -271,7 +276,7 @@ function show(name) {
   $('#back').classList.toggle('hidden', name === 'lobby');
   if (name !== 'playing') { intro = false; $('#how').classList.add('hidden'); }
   if (name !== 'playing') { $('#hud').innerHTML = ''; $('#banner').classList.add('hidden'); $('#sketch').classList.add('hidden'); }
-  if (name === 'lobby' || name === 'menu') { audio.ambience(false); if (!silenced()) audio.music('lobby'); }
+  if (name === 'lobby' || name === 'menu') { audio.ambience(false); audio.music('lobby'); }
   refresh();
 }
 
@@ -308,6 +313,7 @@ function stopMatch() {
 }
 
 const results = { view: null };
+let podium = [];
 let bannerTimer;
 const env = {
   stage,
@@ -378,7 +384,6 @@ function award(ranking, winners, scores, order) {
   series.played++;
   return gained;
 }
-const silenced = () => $('#mute').textContent === '🔇';
 const players_in = () => humans().filter(p => p.connected && match?.views.has(p.id));
 const waitView = id => {
   const info = GAMES.find(g => g.id === gameId);
@@ -433,7 +438,7 @@ async function startGame(id) {
   for (const p of active) if (!seats.includes(p) && !p.bot) room.send(p.id, { view: { k: 'msg', title: info.name, text: 'Esta vez miras desde el sofá.' } });
   stage.clear();
   $('#banner').classList.add('hidden');
-  if (!silenced()) audio.music(info.mood ?? 'game');
+  audio.music(info.mood ?? 'game');
   gameId = id;
   ready.clear();
   intro = !params.has('fast') || params.has('how');
@@ -467,6 +472,7 @@ function finish({ winners, scores, title, ranking: order }) {
     stage.clear();
     stage.floor('#f3d9a4', 30);
     dress('results');
+    podium = [];
     if (winners.length) scenery.react('big');
     ranking.slice(0, 8).forEach((p, i) => {
       const won = winners.includes(p.id);
@@ -474,7 +480,7 @@ function finish({ winners, scores, title, ranking: order }) {
       const block = new THREE.Mesh(new THREE.CylinderGeometry(.8, .85, won ? .9 : .3, 24), new THREE.MeshStandardMaterial({ color: p.color }));
       block.position.set(x, won ? .45 : .15, 0);
       stage.add(block);
-      stage.actor(p).place(x, won ? .9 : .3, 0).play(won ? 'Cheer' : winners.length ? 'Sit_Floor_Idle' : 'Idle');
+      podium.push(stage.actor(p).place(x, won ? .9 : .3, 0).play(won ? 'Cheer' : winners.length ? 'Sit_Floor_Idle' : 'Idle'));
     });
     const far = Math.max(11.5, ranking.length * 2.8), aside = far * .14;
     stage.camera([aside, 3.6, far], [aside, .9, 0], true);
@@ -520,7 +526,7 @@ function action(act, arg, from) {
 // pointing at a button and pressing: the leader picks, everyone else just waves
 const cursors = createCursors($('#cursors'), (id, target) => {
   const act = target?.dataset.act;
-  if (act && id === leader() && act !== 'full' && act !== 'mute') { audio.sfx('tap'); action(act, target.dataset.arg, id); }
+  if (act && id === leader() && act !== 'full') { audio.sfx('tap'); action(act, target.dataset.arg, id); }
   else { audio.sfx('pop'); action('wave', null, id); }
 });
 
@@ -545,7 +551,7 @@ function drawSettings() {
     ${choiceRow('spanish', '🌐 Idioma', 'English', 'Español')}
     ${choiceRow('night', '🌙 Modo noche', 'Día', 'Noche')}
     ${choiceRow('chess3d', '♟️ Ajedrez', 'Fichas redondas', 'Piezas 3D')}${choiceRow('creatures', '🐲 Bichos', 'Oculto', 'Visible')}
-    <button data-act="newmatch">🔄 Empezar partida nueva</button> <button class="primary" data-act="settings">Cerrar</button>`;
+    <button data-act="full">⛶ Pantalla completa</button> <button data-act="newmatch">🔄 Empezar partida nueva</button> <button class="primary" data-act="settings">Cerrar</button>`;
 }
 function setting(arg) {
   const [key, v] = arg.split(':');
@@ -564,7 +570,6 @@ document.addEventListener('click', e => {
   audio.sfx('tap');
   const act = b.dataset.act;
   if (act === 'full') document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
-  else if (act === 'mute') { b.textContent = b.textContent === '🔊' ? '🔇' : '🔊'; audio.music(silenced() ? 'off' : screen === 'playing' ? GAMES.find(g => g.id === gameId).mood ?? 'game' : 'lobby'); }
   else action(act, b.dataset.arg);
   b.blur();
 });
@@ -597,9 +602,18 @@ function frame(now) {
   draw3d();
 }
 const windowCamera = new THREE.PerspectiveCamera(62, 1, .3, 700);
+// reaction symbols go on top of the finished picture, always sharp
+function symbols(view) {
+  renderer.autoClear = false;
+  renderer.render(stage.fx.top, view);
+  renderer.autoClear = true;
+}
 function draw3d() {
   const wanted = lens();
-  if (screen !== 'playing' || !stage.split) return dof(scene, camera, wanted);
+  if (screen !== 'playing' || !stage.split) {
+    dof(scene, camera, wanted);
+    return symbols(camera);
+  }
   const size = renderer.getSize(new THREE.Vector2());
   renderer.setScissorTest(true);
   stage.split.forEach(view => {
@@ -621,6 +635,7 @@ function draw3d() {
     if (view.hide) view.hide.visible = false;
     aim(view.look[0], view.look[1], view.look[2], 28);
     dof(scene, windowCamera, { strength: 0, focus: 10, range: 10 }, box.slice(2));
+    symbols(windowCamera);
     if (view.hide) view.hide.visible = true;
   });
   renderer.setScissorTest(false);
@@ -651,6 +666,11 @@ function step(dt) {
     nextEmote = 2.5 + Math.random() * 3;
     const crowd = [...lobbyActors.values()].filter(a => !a.target);
     crowd[Math.random() * crowd.length | 0]?.play(['Cheer', 'Interact', 'Jump_Idle'][Math.random() * 3 | 0], true, 1.2);
+  }
+  if (screen === 'results' && podium.length && (nextEmote -= dt) <= 0) {
+    nextEmote = .7 + Math.random() * .9;                       // now and then somebody celebrates or sulks
+    const actor = podium[Math.random() * podium.length | 0];
+    if (actor.pose !== 'Idle') stage.fx.emote(actor, actor.pose);
   }
   const k = stage.snap ? 1 : 1 - Math.exp(-dt * (flight ? 1.8 : stage.ease ?? 3.5));
   stage.snap = false;

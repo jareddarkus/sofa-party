@@ -16,23 +16,22 @@ export function depthOfField(renderer) {
       // how shut in this spot is: nearer things on both sides of it. A flat floor or wall gives exactly nothing.
       float shade(float z){
         if (z > 90.) return 0.;
-        float reach = clamp(lens * .75 / z, 3., 70.), turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) * 3.1416, sum = 0.;
-        for (int i = 0; i < 12; i++) {
-          float a = float(i) * .5236 * 2.39996 + turn, r = reach * (.2 + .8 * fract(float(i) * .618));
+        float reach = clamp(lens * .75 / z, 3., 70.), sum = 0.;
+        for (int i = 0; i < 32; i++) {
+          float a = float(i) * 2.39996, r = reach * (.2 + .8 * fract(float(i) * .618));
           vec2 step = vec2(cos(a), sin(a)) * r * texel;
           float d = z - 2. / (1. / away(uvs + step) + 1. / away(uvs - step));
           sum += smoothstep(.015, .3, d) * (1. - smoothstep(.9, 2.2, d));
         }
-        return clamp(sum / 12. * 2.1, 0., 1.) * (1. - smoothstep(45., 90., z));
+        return clamp(sum / 32. * 2.1, 0., 1.) * (1. - smoothstep(45., 90., z));
       }
       void main(){
         float z = away(uvs), mine = blur(z) * radius;
         vec4 sum = texture2D(colour, uvs);
         float total = 1.;
         // a golden-angle spiral fills the lens evenly; bright points weigh more, which draws the round highlights
-        float turn = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * .7;
         for (int i = 1; i < 64 && radius > .5; i++) {
-          float r = sqrt(float(i) / 64.) * radius, a = float(i) * 2.39996 + turn;
+          float r = sqrt(float(i) / 64.) * radius, a = float(i) * 2.39996;
           vec2 at = uvs + vec2(cos(a), sin(a)) * r * texel;
           float sz = away(at), theirs = blur(sz) * radius;
           if (sz > z) theirs = min(theirs, mine);               // the background never bleeds over someone in focus

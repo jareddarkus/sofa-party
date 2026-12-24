@@ -1,5 +1,5 @@
 // Effects for every game: sparks, smoke, blasts and the little faces that pop up over people.
-// Pictures from Kenney's particle and emote packs (CC0).
+// Particle pictures from Kenney (CC0); the anime-style symbols are Google's Noto Emoji (Apache 2.0).
 import * as THREE from '../vendor/three.module.js';
 
 const cache = new Map();
@@ -13,29 +13,31 @@ function picture(name) {
 }
 const rnd = (a, b) => a + Math.random() * (b - a);
 
-// which face goes with which pose
-const FACES = {
-  Cheer: ['faceHappy', 'laugh', 'stars', 'heart', 'music'],
-  Sit_Floor_Idle: ['faceSad', 'drops'],
-  Death_A: ['swirl'], Lie_Idle: ['swirl'],
-  Hit: ['faceAngry', 'anger'],
+// which symbol goes with which pose
+const SYMBOLS = {
+  Cheer: ['2728', '2764', '1f3b5', '1f31f'],                 // sparkles, heart, note, star
+  Sit_Floor_Idle: ['1f4a2', '1f4a6', '1f4a7', '1f494', '1f4a8'],   // anger mark, sweat, drop, broken heart, sigh
+  Death_A: ['1f4ab'], Lie_Idle: ['1f4ab'],
+  Hit: ['1f4a2', '2757'],
 };
 
 export class FX {
   constructor(stage) {
     this.stage = stage;
     this.group = new THREE.Group();
+    this.top = new THREE.Scene();      // drawn over the finished picture, so the lens blur never touches it
     this.live = [];
   }
   clear() {
     for (const p of this.live) p.o.material.dispose();
     this.live = [];
     this.group.clear();
+    this.top.clear();
   }
-  add(o, life, step) {
+  add(o, life, step, into = this.group) {
     if (this.group.parent !== this.stage.root) this.stage.root.add(this.group);
     if (this.live.length > 420) this.drop(0);
-    this.group.add(o);
+    into.add(o);
     this.live.push({ o, life, age: 0, step });
     return o;
   }
@@ -105,22 +107,22 @@ export class FX {
       });
     }
   }
-  // a face pops up over whoever strikes a pose, and follows them
+  // a symbol pops up over whoever strikes a pose, and follows them
   emote(actor, pose) {
-    const list = FACES[pose];
+    const list = SYMBOLS[pose];
     if (!list || !globalThis.document || actor.felt === pose) return;
     actor.felt = pose;
-    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: picture('emote_' + list[Math.floor(Math.random() * list.length)]), transparent: true, depthWrite: false, depthTest: false, toneMapped: false }));
-    s.renderOrder = 5;
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: picture('anime_' + list[Math.floor(Math.random() * list.length)]), transparent: true, depthWrite: false, depthTest: false, toneMapped: false }));
     const size = actor.group.scale.x;
     this.add(s, 1.8, (t, dt, age) => {
       actor.group.getWorldPosition(s.position);
-      s.position.y += (3.5 + Math.sin(age * 5) * .08) * size;
+      s.position.y += (3.6 + Math.sin(age * 5) * .08) * size;
       const pop = Math.min(1, age * 6), over = 1 + Math.sin(Math.min(1, age * 3) * Math.PI) * .3;
-      s.scale.set(1.05 * size * pop * over, 1.25 * size * pop * over, 1);
+      s.scale.setScalar(1.15 * size * pop * over);
+      s.material.rotation = Math.sin(age * 7) * .12;
       s.material.opacity = Math.min(1, (1 - t) * 4);
       if (t > .9) actor.felt = null;
-    });
+    }, this.top);
   }
   update(dt) {
     for (let i = this.live.length - 1; i >= 0; i--) {

@@ -252,7 +252,7 @@ function lobbyScene() {
   lobbyActors = new Map();
   stage.floor('#9fd07a', 30);
   dress('lobby');
-  stage.camera([0, 4.2, 13.5], [-2.2, 1.2, 0], true);
+  stage.camera([0, 5.4, 15], [-2.2, 1, 0], true);
   flyIn();
 }
 function lobbyCrowd() {
@@ -270,7 +270,8 @@ function lobbyCrowd() {
     } else if (actor.avatar && actor.shown !== p.look.id) actor.avatar.set(p.look);
     actor.shown = p.look.id;                  // what is on screen, since p.look changes under the same player
     actor.player = p;
-    const x = -.5 + (i % 4) * 1.9, z = i < 4 ? 1.2 : -1.4;
+    // two staggered rows beside the panel: all eight fit, even on a squarish screen
+    const x = -2.3 + (i % 4) * 1.8 + (i < 4 ? 0 : .9), z = i < 4 ? 1.5 : -1.5;
     if (Math.hypot(actor.group.position.x - x, actor.group.position.z - z) > .05) actor.walkTo(x, z, 3.2, () => actor.face(x * .4, 14).play('Cheer', true, 1.2));
   });
 }

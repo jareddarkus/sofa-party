@@ -14,7 +14,7 @@ const LETTERS = [
   ['M9 2 L8 50 M8 79 L8 79.5', 16, 'party', 10, -2, 'M5 18 Q3 -3 12.5 -2 M4.5 79 Q4.5 74.5 9.5 74.5'],
 ];
 const INK = '#241c4a';
-const FILL = { we: ['#ffd21f', '#e8970c'], party: ['#ff4f9d', '#d42a78'] };
+const FILL = { we: ['#f5a524', '#c46f0a'], party: ['#ff4f9d', '#d42a78'] };
 
 const star = (x, y, r, colour, turn = 0) => {
   const at = Array.from({ length: 10 }, (_, i) => { const a = turn + i * Math.PI / 5, k = i % 2 ? r * .46 : r; return `${(x + Math.sin(a) * k).toFixed(1)},${(y - Math.cos(a) * k).toFixed(1)}`; });

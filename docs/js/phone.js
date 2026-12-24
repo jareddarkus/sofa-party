@@ -113,7 +113,7 @@ function account() {
     connect();
   };
   $('#in').onclick = join;
-  $('#nick').onkeydown = e => e.key === 'Enter' && join();
+  $('#nick').onkeydown = e => { if (e.key === 'Enter') join(); };      // returning false here would swallow every other key
 }
 
 function edit() {

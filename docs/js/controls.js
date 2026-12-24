@@ -68,7 +68,7 @@ export function renderView(main, v, io) {
     const input = main.querySelector('#t');
     const submit = () => { if (input.value.trim()) { io.send({ text: input.value.trim() }); input.value = ''; input.focus(); } };
     main.querySelector('#s').onclick = submit;
-    input.onkeydown = e => e.key === 'Enter' && submit();
+    input.onkeydown = e => { if (e.key === 'Enter') submit(); };
   } else if (v.k === 'draw') drawing(main, set, io);
   else if (v.k === 'swing') swing(main, set, v, io);
   else if (v.k === 'aim') aim(main, set, io);

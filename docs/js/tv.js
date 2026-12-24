@@ -338,7 +338,6 @@ const env = {
     audio.sfx(name);
     react(name);
     shake = Math.max(shake, SHAKE[name] ?? 0);
-    if (name === 'win' || name === 'goal') confetti();
   },
   sketch: (() => {
     const canvas = $('#sketch'), g = canvas.getContext('2d');
@@ -480,7 +479,7 @@ function finish({ winners, scores, title, ranking: order }) {
     const far = Math.max(11.5, ranking.length * 2.8), aside = far * .14;
     stage.camera([aside, 3.6, far], [aside, .9, 0], true);
     flyIn();
-    if (winners.length) confetti(160);
+    if (last) confetti(160);                        // only when the whole match is over
     $('#results').innerHTML = `<div class="big">${esc(headline)}</div><p class="sub">${esc(summary)}</p>
       <table>${table.map((p, i) => `<tr><td>${i + 1}</td><td><span style="background:${p.color}"></span>${esc(p.name)}</td><td class="gain">${p.id in gained ? `+${gained[p.id]}` : ''}</td><td>${series.totals[p.id]}</td></tr>`).join('')}</table>
       ${last ? '<button class="primary" data-act="newmatch">🔄 Partida nueva</button>' : '<button class="primary" data-act="menu">➡️ Siguiente juego</button><button data-act="again">🔁 Repetir juego</button>'}<button data-act="lobby">🏠 Sala</button>`;

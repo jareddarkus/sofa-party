@@ -20,7 +20,6 @@ const star = (x, y, r, colour, turn = 0) => {
   const at = Array.from({ length: 10 }, (_, i) => { const a = turn + i * Math.PI / 5, k = i % 2 ? r * .46 : r; return `${(x + Math.sin(a) * k).toFixed(1)},${(y - Math.cos(a) * k).toFixed(1)}`; });
   return `<polygon points="${at.join(' ')}" fill="${colour}" stroke="${INK}" stroke-width="5" stroke-linejoin="round"/>`;
 };
-const bit = (x, y, turn, colour) => `<rect x="-8" y="-4" width="16" height="8" rx="3" fill="${colour}" transform="translate(${x} ${y}) rotate(${turn})"/>`;
 
 export function logoSVG(size = null) {
   let x = 46;
@@ -37,7 +36,6 @@ ${layer(l => line(l.d, INK, 46, 'transform="translate(0 10)"') + line(l.d, INK, 
 ${layer(l => line(l.d, '#ffffff', 35))}
 ${layer(l => line(l.d, FILL[l.group][1], 22, 'transform="translate(0 2)"') + line(l.d, FILL[l.group][0], 19) + line(l.shine, '#ffffff', 4.5, 'opacity=".8"'))}
 ${star(24, 34, 19, '#ffd23f', -.3)}${star(width - 24, 40, 15, '#ff5fa2', .35)}${star(width - 62, 176, 11, '#4fe0c0', .2)}
-${bit(70, 178, -24, '#ff5fa2')}${bit(width / 2 - 20, 18, 18, '#4fe0c0')}${bit(width / 2 + 52, 180, -12, '#ffd23f')}${bit(width - 130, 16, -30, '#8f6bff')}${bit(30, 120, 55, '#8f6bff')}
 </svg>`;
 }
 

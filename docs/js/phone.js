@@ -13,7 +13,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 
 let me = { name: store.name || '', look: JSON.parse(store.look || 'null') };
 let user = null, conn = null, code = (params.get('r') || '').toUpperCase(), color = null;
-let lastView = null, joined = false, editing = false;
+let lastView = null, joined = false, editing = false, leader = false;
 
 const screen = (html, centered = true) => {
   lastView = null;
@@ -24,9 +24,13 @@ const $ = s => main.querySelector(s);
 function header() {
   document.getElementById('who').textContent = me.name && joined ? me.name : 'Sofá Party';
   document.body.style.setProperty('--me', color || '#eadfc8');
-  document.getElementById('tools').innerHTML = joined && !editing ? '<button id="edit">👕 Mi personaje</button>' : '';
+  const playing = lastView && !['home', 'results'].includes(lastView.k);
+  document.getElementById('tools').innerHTML = !joined || editing ? '' : (leader && playing ? '<button id="quit">✖ Salir del juego</button> ' : '') + '<button id="edit">👕</button>';
 }
-document.getElementById('tools').onclick = () => edit();
+document.getElementById('tools').onclick = e => {
+  if (e.target.id === 'edit') edit();
+  else if (e.target.id === 'quit' && confirm('¿Salir de este juego?')) conn.send({ act: 'back' });
+};
 
 function askCode() {
   screen(`<h1>Sofá Party</h1><h2>Escribe el código de la tele</h2>
@@ -92,6 +96,7 @@ const waiting = () => screen('<h2>Conectando con la tele…</h2>');
 function show(view) {
   lastView = view;
   if (editing) return;
+  header();
   renderView(main, view, {
     send: g => conn.send({ g }),
     act: (act, arg) => conn.send({ act, arg }),
@@ -110,7 +115,7 @@ function connect() {
     onStatus: up => { if (!up) screen('<h2>Reconectando…</h2>'); },
     onData: d => {
       if (d.hi) hello();
-      if (d.me) { color = d.me.color; header(); if (!lastView) screen(`<h1>¡Dentro, ${esc(me.name)}!</h1><p>Mira la tele.</p>`); }
+      if (d.me) { color = d.me.color; leader = d.me.leader; header(); if (!lastView) screen(`<h1>¡Dentro, ${esc(me.name)}!</h1><p>Mira la tele.</p>`); }
       if (d.full) screen('<h2>La sala está llena</h2>');
       if (d.view) show(d.view);
       if (d.buzz && navigator.userActivation?.hasBeenActive !== false) navigator.vibrate?.(120);

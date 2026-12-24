@@ -48,7 +48,7 @@ const key = sessionStorage.key ||= Math.random().toString(36).slice(2);
 const joinUrl = new URL(`p.html?r=${code}${params.has('local') ? '&local' : ''}`, location.href).href;
 
 let players = [];
-let screen = 'lobby', match = null, gameId = null, botCount = 0;
+let screen = 'lobby', match = null, gameId = null, botCount = 0, intro = 0;
 const humans = () => players.filter(p => !p.bot);
 const leader = () => humans().find(p => p.connected)?.id;
 const freeColor = () => PLAYER_COLORS.find(c => !players.some(p => p.color === c)) ?? '#888';
@@ -76,7 +76,7 @@ function onPhone(id, msg) {
       audio.sfx('join');
     }
     Object.assign(player, { name: String(h.name || 'Jugador').slice(0, 14), look: h.look, connected: true });
-    room.send(id, { me: { color: player.color, name: player.name } });
+    room.send(id, { me: { color: player.color, name: player.name, leader: id === leader() } });
     if (match) {
       if (match.views.has(id)) match.resend(id);
       else room.send(id, { view: { k: 'msg', title: '¡Ya casi!', text: 'Entras en la siguiente partida.' } });
@@ -84,7 +84,7 @@ function onPhone(id, msg) {
     return;
   }
   if (!player) return room.send(id, { hi: true });
-  if (msg.g) match?.input(id, msg.g);
+  if (msg.g) { if (intro <= 0) match?.input(id, msg.g); }
   else if (msg.act && (id === leader() || msg.act === 'wave')) action(msg.act, msg.arg, id);
 }
 
@@ -145,6 +145,7 @@ function show(name) {
   $('#menu').classList.toggle('hidden', name !== 'menu');
   $('#results').classList.toggle('hidden', name !== 'results');
   $('#back').classList.toggle('hidden', name === 'lobby');
+  if (name !== 'playing') { intro = 0; $('#how').classList.add('hidden'); }
   if (name !== 'playing') { $('#hud').innerHTML = ''; $('#banner').classList.add('hidden'); $('#sketch').classList.add('hidden'); }
   if (name === 'lobby' || name === 'menu') audio.music('lobby');
   refresh();
@@ -217,7 +218,10 @@ async function startGame(id) {
   audio.music(info.mood ?? 'game');
   gameId = id;
   match = createMatch(game, seats, env);
-  env.banner(`${info.icon} ${info.name}`, 2);
+  intro = params.has('fast') ? 0 : 7;
+  $('#how').innerHTML = `<div class="big">${info.icon} ${info.name}</div><p>${info.how}</p><div class="big" id="count"></div><button data-act="go">¡Vamos!</button>`;
+  $('#how').classList.toggle('hidden', intro <= 0);
+  for (const p of humans()) room.send(p.id, { me: { color: p.color, name: p.name, leader: p.id === leader() } });
 }
 
 function finish({ winners, scores, title }) {
@@ -270,6 +274,7 @@ function action(act, arg, from) {
   else if (act === 'back') { stopMatch(); lobbyScene(); show('menu'); }
   else if (act === 'play') startGame(arg);
   else if (act === 'again' && gameId) startGame(gameId);
+  else if (act === 'go') { intro = 0; $('#how').classList.add('hidden'); }
   else if (act === 'wave') lobbyActors.get(from)?.play('Cheer', true, 1.5);
 }
 
@@ -313,7 +318,11 @@ function frame(now) {
   renderer.render(scene, camera);
 }
 function step(dt) {
-  match?.tick(dt);
+  if (intro > 0 && screen === 'playing' && match) {
+    intro -= dt;
+    $('#count').textContent = Math.max(1, Math.ceil(intro));
+    if (intro <= 0) $('#how').classList.add('hidden');
+  } else match?.tick(dt);
   stage.update(dt);
   if (document.body.dataset.sky !== stage.sky) document.body.style.background = stage.sky === '#b2def4' ? '' : (document.body.dataset.sky = stage.sky);
   if (stage.sky === '#b2def4') document.body.dataset.sky = stage.sky;

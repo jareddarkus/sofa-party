@@ -30,8 +30,18 @@
   #games button small{font-weight:600;opacity:.75;line-height:1.25}
   #hud{position:absolute;inset:0;overflow:hidden}
   #banner{position:absolute;left:50%;top:19%;transform:translateX(-50%);padding:.5em 1.4em;font-size:2.2em;font-weight:900;text-align:center;max-width:90vw}
-  #how{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);width:min(34em,90vw);padding:1.4em 2em;text-align:center;z-index:3}
-  #how p{font-size:1.35em;margin:.6em 0}
+  #how{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(62em,94vw);max-height:96vh;overflow:auto;padding:1.2em 1.6em;text-align:center;z-index:3}
+  #how p{font-size:1.35em;margin:.5em 0 0}
+  #how .steps{grid-template-columns:repeat(3,1fr);gap:1em;margin:.8em 0;font-size:1.15em}
+  #cursors{position:fixed;inset:0;pointer-events:none;z-index:6;overflow:hidden}
+  .cursor{position:absolute;left:0;top:0;will-change:translate}
+  .cursor svg{display:block;width:3em;margin:-.2em 0 0 -.9em;fill:var(--c);filter:drop-shadow(0 4px 5px rgba(74,52,40,.35));rotate:-20deg}
+  .cursor b{position:absolute;left:1.4em;top:2.9em;background:var(--c);color:#fff;border-radius:999px;padding:.05em .7em;white-space:nowrap;font-size:.95em}
+  .cursor.press svg{animation:poke .3s}
+  @keyframes poke{40%{scale:.7}}
+  button.pointed,#games button.pointed{outline:6px solid var(--sun);outline-offset:2px;scale:1.08}
+  #who{display:flex;gap:.5em;justify-content:center;flex-wrap:wrap}
+  #who .chip{opacity:.65}#who .chip.ok{opacity:1;animation:pop .3s cubic-bezier(.2,1.6,.4,1)}
   #results{position:absolute;left:50%;bottom:4vh;transform:translateX(-50%);padding:1em 2em;text-align:center;min-width:26em}
   #results ol{list-style:none;margin:.6em 0;display:flex;gap:.6em;justify-content:center;flex-wrap:wrap}
   #sketch{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);width:min(64vw,92vh);aspect-ratio:4/3;background:#fff;border-radius:24px;border:6px solid var(--line)}
@@ -50,7 +60,6 @@
   #games button:hover{scale:1.07;rotate:-1.5deg}
   #games button:hover i{animation:bob .5s ease-in-out infinite}
   #how,#results{animation:drop .45s cubic-bezier(.2,1.4,.4,1) backwards}
-  #how #count{animation:breathe 1s ease-in-out infinite}
   #results li{animation:rise .5s backwards}
   #results li:nth-child(2){animation-delay:.12s}#results li:nth-child(3){animation-delay:.24s}#results li:nth-child(n+4){animation-delay:.36s}
   .slide{animation:slide .4s cubic-bezier(.2,1.6,.4,1)}
@@ -91,6 +100,7 @@
   <div id="banner" class="card hidden"></div>
   <div id="results" class="card hidden"></div>
   <div id="how" class="card hidden"></div>
+  <div id="cursors"></div>
   <div id="fx"></div>
   <div id="top">
     <button data-act="back" class="hidden" id="back">⬅ Salir</button>

@@ -1,6 +1,8 @@
 // The TV: owns the room, the 3D screen, the menu and the running game.
 import { Stage, THREE } from './stage.js';
 import { createAvatar, randomLook, preload } from './avatar.js';
+import { stepsHTML, LOCK_MS } from './howto.js';
+import { createCursors } from './cursors.js';
 import { createMatch } from './engine.js';
 import { hostRoom } from './net.js';
 import { PLAYER_COLORS } from './config.js';
@@ -68,7 +70,7 @@ const key = sessionStorage.key ||= Math.random().toString(36).slice(2);
 const joinUrl = new URL(`p.html?r=${code}${params.has('local') ? '&local' : ''}`, location.href).href;
 
 let players = [];
-let screen = 'lobby', match = null, gameId = null, botCount = 0, intro = 0;
+let screen = 'lobby', match = null, gameId = null, botCount = 0, intro = false;
 const humans = () => players.filter(p => !p.bot);
 const leader = () => humans().find(p => p.connected)?.id;
 const freeColor = () => PLAYER_COLORS.find(c => !players.some(p => p.color === c)) ?? '#888';
@@ -81,6 +83,8 @@ const room = hostRoom(code, key, {
     p.connected = false;
     match?.input(id, { stick: [0, 0] });      // nobody keeps running after their phone drops
     refresh();
+    checkReady();                              // and nobody waits for them
+    cursors.drop(id);
   },
   onData: (id, msg) => onPhone(id, msg),
   onStatus: up => { document.body.dataset.online = up; },
@@ -105,7 +109,10 @@ function onPhone(id, msg) {
     return;
   }
   if (!player) return room.send(id, { hi: true });
-  if (msg.g) { if (intro <= 0) match?.input(id, msg.g); }
+  if (msg.g) { if (!intro) match?.input(id, msg.g); }
+  else if (msg.p) cursors.move(player, msg.p[0], msg.p[1]);
+  else if (msg.press) cursors.press(id);
+  else if (msg.act === 'ready') confirmReady(id);
   else if (msg.act && (id === leader() || msg.act === 'wave')) action(msg.act, msg.arg, id);
 }
 
@@ -167,7 +174,7 @@ function show(name) {
   $('#menu').classList.toggle('hidden', name !== 'menu');
   $('#results').classList.toggle('hidden', name !== 'results');
   $('#back').classList.toggle('hidden', name === 'lobby');
-  if (name !== 'playing') { intro = 0; $('#how').classList.add('hidden'); }
+  if (name !== 'playing') { intro = false; $('#how').classList.add('hidden'); }
   if (name !== 'playing') { $('#hud').innerHTML = ''; $('#banner').classList.add('hidden'); $('#sketch').classList.add('hidden'); }
   if (name === 'lobby' || name === 'menu') audio.music('lobby');
   refresh();
@@ -190,7 +197,7 @@ const env = {
   stage,
   sendView: (id, view) => {
     const p = players.find(p => p.id === id);
-    if (p && !p.bot) room.send(id, { view: intro > 0 ? waitView(id) : view });
+    if (p && !p.bot) room.send(id, { view: intro ? waitView(id) : view });
   },
   buzz: id => room.send(id, { buzz: true }),
   hud: html => {
@@ -231,14 +238,40 @@ const env = {
   onEnd: result => finish(result),
 };
 
+// Before a game: the instructions stay up until every person holding a phone has pressed "¡Vamos!".
+const ready = new Set();
+const players_in = () => humans().filter(p => p.connected && match?.views.has(p.id));
 const waitView = id => {
   const info = GAMES.find(g => g.id === gameId);
-  return { k: 'msg', title: `${info.icon} ${info.name}`, text: info.how, go: id === leader() };
+  return { k: 'howto', game: gameId, title: `${info.icon} ${info.name}`, ready: ready.has(id) };
 };
+function confirmReady(id) {
+  if (!intro || !match?.views.has(id)) return;
+  ready.add(id);
+  audio.sfx('pop');
+  match.resend(id);
+  checkReady();
+}
+function checkReady() {
+  if (!intro || !match) return;
+  const waiting = players_in();
+  $('#who').innerHTML = waiting.map(p => `<span class="chip ${ready.has(p.id) ? 'ok' : ''}" style="border-color:${p.color}">${ready.has(p.id) ? '✅' : '⏳'} ${esc(p.name)}</span>`).join('');
+  if (waiting.length && waiting.every(p => ready.has(p.id))) endIntro();
+}
 function endIntro() {
-  intro = 0;
+  intro = false;
   $('#how').classList.add('hidden');
   if (match) for (const p of humans()) match.resend(p.id);
+}
+// with nobody on a phone, the TV has the button
+function showHow(info) {
+  const alone = !players_in().length;
+  $('#how').innerHTML = `<div class="big">${info.icon} ${info.name}</div>${stepsHTML(info.id)}<div id="who"></div>` + (alone
+    ? `<button class="primary locked" data-act="go" disabled style="--lock:${LOCK_MS}ms">¡Vamos!</button>`
+    : '<p>Pulsad <b>¡Vamos!</b> en el móvil</p>');
+  $('#how').classList.remove('hidden');
+  if (alone) { const go = $('#how button'); setTimeout(() => go.disabled = false, LOCK_MS); }
+  checkReady();
 }
 
 async function startGame(id) {
@@ -259,11 +292,12 @@ async function startGame(id) {
   $('#banner').classList.add('hidden');
   audio.music(info.mood ?? 'game');
   gameId = id;
-  intro = params.has('fast') ? 0 : 7;
+  ready.clear();
+  intro = !params.has('fast') || params.has('how');
   match = createMatch(game, seats, env);
   flyIn();
-  $('#how').innerHTML = `<div class="big">${info.icon} ${info.name}</div><p>${info.how}</p><div class="big" id="count"></div><button data-act="go">¡Vamos!</button>`;
-  $('#how').classList.toggle('hidden', intro <= 0);
+  if (intro) showHow(info);
+  else $('#how').classList.add('hidden');
   for (const p of humans()) room.send(p.id, { me: { color: p.color, name: p.name, leader: p.id === leader() } });
 }
 
@@ -319,9 +353,16 @@ function action(act, arg, from) {
   else if (act === 'back') { stopMatch(); lobbyScene(); show('menu'); }
   else if (act === 'play') startGame(arg);
   else if (act === 'again' && gameId) startGame(gameId);
-  else if (act === 'go') { if (intro > 0) endIntro(); }
+  else if (act === 'go') { if (intro) endIntro(); }
   else if (act === 'wave') lobbyActors.get(from)?.play('Cheer', true, 1.5);
 }
+
+// pointing at a button and pressing: the leader picks, everyone else just waves
+const cursors = createCursors($('#cursors'), (id, target) => {
+  const act = target?.dataset.act;
+  if (act && id === leader() && act !== 'full' && act !== 'mute') { audio.sfx('tap'); action(act, target.dataset.arg, id); }
+  else { audio.sfx('pop'); action('wave', null, id); }
+});
 
 // ---------- DOM ----------
 $('#games').innerHTML = GAMES.map((g, i) => `<button style="--i:${i}" data-act="play" data-arg="${g.id}"><i>${g.icon}</i><b>${g.name}</b><small>${g.blurb}</small></button>`).join('');
@@ -363,11 +404,8 @@ function frame(now) {
   renderer.render(scene, camera);
 }
 function step(dt) {
-  if (intro > 0 && screen === 'playing' && match) {
-    intro -= dt;
-    $('#count').textContent = Math.max(1, Math.ceil(intro));
-    if (intro <= 0) endIntro();
-  } else match?.tick(dt);
+  if (!intro) match?.tick(dt);
+  cursors.update(dt, screen !== 'playing');
   stage.update(dt);
   if (document.body.dataset.sky !== stage.sky) document.body.style.background = stage.sky === '#b2def4' ? '' : (document.body.dataset.sky = stage.sky);
   if (stage.sky === '#b2def4') document.body.dataset.sky = stage.sky;

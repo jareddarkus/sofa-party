@@ -1,7 +1,20 @@
 // Draws whatever controller the TV asks for.
+import { stepsHTML, LOCK_MS } from './howto.js';
+import { pointerBar, pointerOff } from './pointer.js';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const head = v => (v.title ? `<h2>${esc(v.title)}</h2>` : '') + (v.text ? `<p>${esc(v.text)}</p>` : '');
 const card = c => c === '??' ? '<span class="playing">?</span>' : `<span class="playing ${/[♥♦]/.test(c) ? 'red' : ''}">${esc(c)}</span>`;
+
+// three pictures, then "¡Vamos!", which only unlocks after a moment
+function howto(main, v, io) {
+  main.innerHTML = `<div class="howto"><h2>${esc(v.title)}</h2>${stepsHTML(v.game)}</div>` + (v.ready
+    ? '<p class="waiting">✅ ¡Listo! Esperando a los demás…</p>'
+    : `<button class="primary locked" data-go disabled style="--lock:${LOCK_MS}ms">¡Vamos!</button>`);
+  const go = main.querySelector('[data-go]');
+  if (!go) return;
+  setTimeout(() => go.disabled = false, LOCK_MS);
+  go.onclick = () => { go.disabled = true; go.classList.remove('locked'); io.act('ready'); };
+}
 
 export function renderView(main, v, io) {
   // continuous controls stay in place while only their text changes
@@ -12,19 +25,21 @@ export function renderView(main, v, io) {
     return;
   }
   main.dataset.sig = signature;
+  if (v.k !== 'home' && v.k !== 'results') pointerOff();
   main.classList.remove('enter');
   void main.offsetWidth;
   main.className = (['msg', 'buttons', 'results'].includes(v.k) ? 'center ' : '') + 'enter';
   const set = html => { main.innerHTML = `<div class="head" data-live="1">${head(v)}</div>${html}`; };
 
   if (v.k === 'msg') {
-    set((v.cards ? `<div class="cards">${v.cards.map(card).join('')}</div>` : '') + (v.go ? '<button class="primary" data-go>¡Vamos!</button>' : ''));
-    main.querySelector('[data-go]')?.addEventListener('click', () => io.act('go'));
+    set((v.cards ? `<div class="cards">${v.cards.map(card).join('')}</div>` : '') + '');
   }
+  else if (v.k === 'howto') howto(main, v, io);
   else if (v.k === 'home') home(main, v, io);
   else if (v.k === 'results') {
     set(v.leader ? '<div class="opts"><button class="primary" data-a="again">🔁 Otra vez</button><button data-a="menu">🎮 Otro juego</button><button data-a="lobby">🏠 Sala</button></div>' : '<p>Mira la tele.</p>');
     main.querySelectorAll('[data-a]').forEach(b => b.onclick = () => io.act(b.dataset.a));
+    pointerBar(main, io, v.leader);
   } else if (v.k === 'buttons' || v.k === 'cards') {
     set(`${v.cards ? `<div class="cards">${v.cards.map(card).join('')}</div>` : ''}${v.info ? `<p><b>${esc(v.info)}</b></p>` : ''}
       <div class="opts ${v.two ? 'two' : ''}">${(v.options ?? []).map((o, i) => `<button data-i="${i}" ${o.disabled ? 'disabled' : ''} ${o.color ? `style="background:${o.color};border-color:${o.color};color:#fff"` : ''}>${esc(o.label)}</button>`).join('')}</div>`);
@@ -67,6 +82,7 @@ function home(main, v, io) {
   }
   main.dataset.sig = '';
   main.querySelectorAll('[data-a]').forEach(b => b.onclick = () => io.act(b.dataset.a, b.dataset.arg));
+  pointerBar(main, io, v.leader);
 }
 
 function drawing(main, set, io) {

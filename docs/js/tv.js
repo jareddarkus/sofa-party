@@ -1,7 +1,10 @@
 // The TV: owns the room, the 3D screen, the menu and the running game.
 import { fillLogos } from './logo.js';
 import { Stage, THREE } from './stage.js';
-import { createAvatar, randomLook, preload } from './avatar.js';
+import { createAvatar, randomLook, jobs as people } from './avatar.js';
+import { load as loadProp } from './props.js';
+import { FILES, PROPS } from './manifest.js';
+import { run, file, progress, finish as loaded } from './loading.js';
 import { stepsHTML, LOCK_MS } from './howto.js';
 import { createCursors } from './cursors.js';
 import { createMatch } from './engine.js';
@@ -591,7 +594,16 @@ $('#code').textContent = code;
 
 goLobby();
 watch();
-preload().catch(e => console.warn('models', e)).then(startDemo);
+// everything is fetched and built behind the loading screen, then the first picture is warmed up
+async function boot() {
+  await run(people(), 0, .45, 4);
+  await run(PROPS.map(name => () => loadProp(name)), .45, .65);
+  await run(FILES.map(file), .65, .85);
+  await run([startDemo, () => new Promise(r => setTimeout(r, 900)), () => renderer.compileAsync(scene, camera), () => new Promise(r => setTimeout(r, 900))], .85, 1, 1);
+  loaded();
+}
+if (params.has('fast')) { loaded(); startDemo(); }
+else boot().catch(e => { console.warn(e); loaded(); });
 for (let i = 0; i < +(params.get('bots') ?? 0); i++) addBot();
 
 let last = performance.now();

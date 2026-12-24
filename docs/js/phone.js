@@ -3,7 +3,8 @@ import { logoSVG } from './logo.js';
 import { joinRoom } from './net.js';
 import { api } from './api.js';
 import { wardrobe } from './wardrobe.js';
-import { randomLook } from './avatar.js';
+import { randomLook, jobs as people } from './avatar.js';
+import { run, finish } from './loading.js';
 import { renderView } from './controls.js';
 import { tr, setSpanish, watch } from './i18n.js';
 setSpanish(localStorage.spanish === '1');
@@ -130,8 +131,12 @@ function connect() {
   });
 }
 
-code.length === 4 ? account() : askCode();
 header();
+// all the characters first, so flipping through them never stutters
+run(people(), 0, 1, 4).finally(() => {
+  finish();
+  code.length === 4 ? account() : askCode();
+});
 
 // keep the phone awake while playing
 let lock;

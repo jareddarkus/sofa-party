@@ -45,10 +45,17 @@
   .dots button.swatch[aria-pressed="true"]{border:4px solid var(--ink);transform:scale(1.15)}
   .error{color:#c0392b;font-weight:800;min-height:1.3em}
   h1.logo{line-height:0}h1.logo svg{width:100%;max-width:340px;overflow:visible}
+  #loading{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4vh;background:linear-gradient(#b2def4,#fff4dc);color:#4a3428;font-weight:900;pointer-events:auto;transition:opacity .45s}
+  #loading.gone{opacity:0;pointer-events:none}
+  #loading img{width:min(78vw,720px);height:auto}
+  #loading .track{width:min(70vw,520px);height:30px;border-radius:999px;background:#fff;padding:5px;box-shadow:0 6px 18px rgba(60,40,90,.18);overflow:hidden}
+  #loading i{display:block;height:100%;border-radius:999px;transform-origin:left;transform:scaleX(0);transition:transform .3s;background:linear-gradient(90deg,#f5a524,#ff4f9d)}
+  #loading p{margin:0;font-size:22px;display:flex;gap:.5em}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head>
 <body>
+<div id="loading"><img src="assets/logo.svg" alt="WeParty!"><div class="track"><i></i></div><p><span>Loading…</span><b>0%</b></p></div>
 <div id="app"><header><span id="who">WeParty!</span><span id="tools"></span></header><main id="main"></main></div>
 <script type="module" src="js/phone.js"></script>
 </body>

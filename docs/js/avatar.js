@@ -67,7 +67,8 @@ export function loadFile(file) {
 }
 let partsPromise;
 const loadParts = () => partsPromise ??= fetch(url('parts.json')).then(r => r.json());
-export const preload = () => Promise.all([loadFile('anims'), loadParts(), ...PEOPLE.map(loadFile)]);
+export const jobs = () => [() => loadFile('anims'), loadParts, ...PEOPLE.map(p => () => loadFile(p))];
+export const preload = () => Promise.all(jobs().map(job => job()));
 
 const flat = color => new THREE.MeshStandardMaterial({ color, roughness: .8 });
 

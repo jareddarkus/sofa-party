@@ -3,7 +3,7 @@
 import { box, cyl, ball, THREE } from '../stage.js';
 import { clamp, esc } from './common.js';
 
-const GAP = 2.9, HALF = 5.2, PUSH = 1.05, WATER = -2.6, LIMIT = 40;
+const GAP = 2.9, HALF = 5.2, PUSH = .8, WATER = -2.6, LIMIT = 60;          // five good hits put somebody in
 const FAST = 4.5, SLOW = 2.5, CUT = .75;          // rad/s to start a cut, to end it, and how far it must travel
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -41,7 +41,7 @@ export default {
       stage.add(blade);
       actor.group.visible = blade.visible = false;
       actor.fx = null;                          // no reaction bubbles: they would cover half a window
-      const pose = { forward: new THREE.Vector3(), right: new THREE.Vector3(), feet: [new THREE.Vector3(), new THREE.Vector3()], hand: new THREE.Vector3(), fist: new THREE.Vector3(), twist: .6, crouch: .12, shift: 0, pitch: 0, roll: 0 };
+      const pose = { forward: new THREE.Vector3(), right: new THREE.Vector3(), feet: [new THREE.Vector3(), new THREE.Vector3()], hand: new THREE.Vector3(), fist: new THREE.Vector3(), twist: .6, yaw: 0, crouch: .12, shift: 0, pitch: 0, roll: 0 };
       return { p, id: p.id, actor, blade, pose };
     });
 
@@ -58,7 +58,9 @@ export default {
     }
 
     const hud = text => {
-      const name = f => `<span class="pill" style="border-color:${f.p.color}">${esc(f.p.name)}</span>`;
+      // the dots are the steps left before the water: one less with every hit
+      const steps = f => Math.max(0, Math.ceil((HALF - f.side * spot(f) + .001) / PUSH));
+      const name = f => `<span class="pill" style="border-color:${f.p.color}">${esc(f.p.name)} <b style="color:${f.p.color};letter-spacing:2px">${'●'.repeat(steps(f))}</b></span>`;
       ctx.hud(`<div class="bar">${name(duel.a)}<span class="pill">${duel.left > 0 ? Math.ceil(duel.left) : 0}</span>${name(duel.b)}</div>${text ? `<div class="panel low big">${esc(text)}</div>` : ''}`);
     };
 
@@ -69,7 +71,7 @@ export default {
 
     function nextDuel() {
       const a = queue.shift(), b = queue.shift();
-      duel = { a, b, mid: 0, left: LIMIT, ready: 2.5, over: false, shown: LIMIT };
+      duel = { a, b, mid: 0, view: 0, left: LIMIT, ready: 2.5, over: false, shown: LIMIT };
       for (const f of fighters) f.actor.group.visible = f.blade.visible = f === a || f === b;
       [a, b].forEach((f, i) => {
         f.side = i ? -1 : 1;                      // +1 starts on the near end and looks towards -z
@@ -124,6 +126,7 @@ export default {
         return;
       }
       duel.mid -= f.side * PUSH;                   // forward for f is -z when f stands at +z
+      hud('');
       o.hurt = .6;
       o.actor.feel('surprised', .9);
       o.stun = Math.max(o.stun, .25);
@@ -192,7 +195,7 @@ export default {
       if (f.stun > .45) shown = mix(f.dir, [f.dir[0], .9, -.5], .7);      // knocked back
       // gliding to the new spot with quick little steps
       const was = f.at;
-      if (!f.fall) f.at += (spot(f) - f.at) * Math.min(1, dt * 7);
+      if (!f.fall) f.at += (spot(f) - f.at) * Math.min(1, dt * 4.5);
       const moving = Math.min(1, Math.abs(f.at - was) / Math.max(dt, .001) / 1.2);
       f.walk += dt * (moving > .08 ? 17 : 5);
       if (!f.fall) g.position.set(0, 0, f.at);
@@ -202,10 +205,11 @@ export default {
       const ease = Math.min(1, dt * 16), to = (k, v) => s[k] += (v - s[k]) * ease;
       const breathe = Math.sin(clock * 5 + f.side);
       to('twist', .6 - lunge * .25 + shown[0] * .25);
-      to('crouch', .13 + breathe * .022 + lunge * .1 - hurt * .05);
+      to('crouch', .13 + breathe * .022 + lunge * .1 - hurt * .05 + Math.max(0, -shown[1]) * .1);
+      to('yaw', -shown[0] * .85);
       to('shift', lunge * .3 - hurt * .26);
-      to('pitch', .14 + lunge * .34 - hurt * .55 + shown[2] * .08 - Math.max(0, shown[1] - .7) * .5);
-      to('roll', shown[0] * .22 + Math.sin(f.walk * .5) * .03);
+      to('pitch', .14 + lunge * .34 - hurt * .55 + shown[2] * .1 - shown[1] * .28);
+      to('roll', shown[0] * .34 + Math.sin(f.walk * .5) * .03);
 
       s.forward.set(0, 0, -f.side); s.right.set(f.side, 0, 0);
       const step = Math.sin(f.walk), lift = moving > .08 ? .14 * moving : .012;
@@ -231,11 +235,12 @@ export default {
     }
 
     // one window behind each duellist, so their right is the screen's right
-    function windows() {
+    function windows(dt = 0) {
+      duel.view += (duel.mid - duel.view) * Math.min(1, dt * 1.6);      // trailing, so being pushed back shows
       stage.split = [duel.a, duel.b].map((f, i) => ({
         rect: [i * .5, 0, .5, 1],
-        eye: [f.side * 1.7, 3.5, duel.mid + f.side * (GAP / 2 + 3.6)],
-        look: [f.side * .15, 1.15, duel.mid - f.side * GAP / 2],
+        eye: [f.side * 1.7, 3.5, duel.view + f.side * (GAP / 2 + 3.6)],
+        look: [f.side * .15, 1.15, duel.view - f.side * GAP / 2],
       }));
     }
 
@@ -279,7 +284,7 @@ export default {
           }
           place(f, dt);
         }
-        windows();
+        windows(dt);
       },
     };
   },

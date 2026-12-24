@@ -114,6 +114,8 @@ button.big{font-size:18px;padding:1em;border-radius:16px}
 /* the sword */
 .swordpad{position:fixed;inset:0;z-index:5;background:#111216;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:16px;padding:calc(env(safe-area-inset-top) + 56px) 20px calc(env(safe-area-inset-bottom) + 24px);touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 .swordpad p{margin:0;text-align:center;opacity:.65;font-size:15px}
-.swordpad .blade{width:min(72vw,300px);aspect-ratio:1;border-radius:50%;background:#1d1f27;position:relative;touch-action:none}
-.swordpad .blade i{position:absolute;left:calc(50% - 6px);bottom:50%;width:12px;height:44%;border-radius:6px;background:#fff;transform-origin:50% 100%}
 .swordpad button{width:100%;max-width:340px;min-height:64px;font-size:20px;background:#fff;color:#17181c}
+.swordpad #center{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:min(64vw,240px);height:min(64vw,240px);border-radius:50%;font-size:28px;font-weight:800}
+.swordpad #center:active{transform:translate(-50%,-50%) scale(.96)}
+.swordpad .blade{width:min(34vw,140px);aspect-ratio:1;border-radius:50%;background:#1d1f27;position:relative;touch-action:none;margin-top:auto}
+.swordpad .blade i{position:absolute;left:calc(50% - 4px);bottom:50%;width:8px;height:44%;border-radius:4px;background:#fff;transform-origin:50% 100%}

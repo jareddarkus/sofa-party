@@ -31,7 +31,7 @@ function reach(upper, lower, a, b, target, pole) {
 
 const NAMES = ['Body', 'Abdomen', 'Torso', 'Head', 'UpperArmR', 'LowerArmR', 'FistR', 'UpperArmL', 'LowerArmL', 'FistL', 'UpperLegR', 'LowerLegR', 'FootR', 'UpperLegL', 'LowerLegL', 'FootL'];
 
-// s: { forward, right, twist, crouch, shift, pitch, roll, feet: [right, left], hand, fist }
+// s: { forward, right, twist, yaw, crouch, shift, pitch, roll, feet: [right, left], hand, fist }
 // Returns what it changed, to be put back before the next frame of animation.
 export function fencePose(root, s) {
   const b = Object.fromEntries(NAMES.map(n => [n, root.getObjectByName(n)]));
@@ -47,7 +47,9 @@ export function fencePose(root, s) {
   b.Body.updateWorldMatrix(false, true);
   turn(b.Abdomen, new THREE.Quaternion().setFromAxisAngle(s.right, -s.pitch));
   turn(b.Torso, new THREE.Quaternion().setFromAxisAngle(s.forward, s.roll));
-  turn(b.Head, new THREE.Quaternion().setFromAxisAngle(Y, -s.twist * .9));      // eyes on the other one
+  // shoulders follow the sword round
+  for (const bone of [b.Abdomen, b.Torso]) turn(bone, new THREE.Quaternion().setFromAxisAngle(Y, s.yaw / 2));
+  turn(b.Head, new THREE.Quaternion().setFromAxisAngle(Y, -s.twist * .9 - s.yaw * .8));      // eyes on the other one
   turn(b.Head, new THREE.Quaternion().setFromAxisAngle(s.right, s.pitch * .7));
 
   [['R', 1], ['L', -1]].forEach(([k, side], i) => {

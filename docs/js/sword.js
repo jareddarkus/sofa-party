@@ -31,8 +31,8 @@ export function swordPad(main, v, io) {
   main.innerHTML = `<div class="swordpad" data-live="1">
     <p>La punta de arriba del móvil es la punta de tu espada.<br>Apunta a la tele y pulsa Centrar.</p>
     ${granted() ? '' : '<button class="primary" id="mo">Usar el movimiento del móvil</button>'}
-    <div class="blade" id="pad"><i></i></div>
-    <button class="primary" id="center">Centrar</button></div>`;
+    <button id="center">Centrar</button>
+    <div class="blade" id="pad"><i></i></div></div>`;
   const root = main.querySelector('.swordpad'), pad = main.querySelector('#pad'), mark = pad.firstElementChild;
   let heading = null, last = null, lastAt = 0, sent = 0, speed = 0, reading = null;
   const round = list => list.map(x => Math.round(x * 1000) / 1000);

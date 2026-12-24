@@ -1,6 +1,7 @@
 import { box, cyl, ball, lathe, THREE } from '../stage.js';
 import { score, progress } from '../rules/bowling.js';
 import { esc, clamp } from './common.js';
+import { pinDeck } from './pins.js';
 
 const FRAMES = 5, HALF = 1.6, BALL_R = .34, PIN_R = .16, START = 6, DECK = -12;
 const SPOTS = [];
@@ -20,7 +21,13 @@ export default {
       g.add(lathe([[0, 0], [.11, 0], [.17, .22], [.15, .36], [.07, .5], [.1, .66], [.07, .76], [0, .78]], '#fbf7ee'), cyl(.085, .085, .06, '#e0524f', 0, .52, 0, 16));
       return { g: ctx.stage.add(g) };
     });
+    const sim = pinDeck({ half: HALF, deck: DECK });
+    pins.forEach((pin, i) => pin.body = sim.make(...SPOTS[i]));
     const bowl = ctx.stage.add(ball(BALL_R, '#4f8fe0', 0, BALL_R, START));
+    for (const [x, y, z] of [[-.3, .9, .3], [.3, .9, .3], [0, .75, .66]]) {          // finger holes, so you see it roll
+      const n = new THREE.Vector3(x, y, z).normalize().multiplyScalar(BALL_R * .96);
+      bowl.add(ball(BALL_R * .13, '#1d2433', n.x, n.y, n.z));
+    }
     players.forEach((s, i) => {
       s.actor = ctx.stage.actor(s.p);
       s.seat = [(i % 2 ? 1 : -1) * (3.4 + Math.floor(i / 4)), 7.5 - Math.floor(i / 2) % 2 * 2.4];
@@ -33,11 +40,18 @@ export default {
     }
     function place() {
       pins.forEach((pin, i) => {
-        const [x, z] = SPOTS[i];
-        Object.assign(pin, { x, z, vx: 0, vz: 0, down: false, fall: 0, axis: new THREE.Vector3(1, 0, 0) });
-        pin.g.position.set(x, 0, z);
-        pin.g.quaternion.identity();
+        sim.reset(pin.body, ...SPOTS[i]);
+        pin.body.out = !standing[i];
         pin.g.visible = standing[i];
+      });
+      draw();
+    }
+    function draw() {
+      pins.forEach((pin, i) => {
+        if (!standing[i]) return;
+        sim.base(pin.body, pin.g.position);
+        pin.g.quaternion.copy(pin.body.q);
+        pin.g.visible = pin.body.pos.y > -.6;
       });
     }
 
@@ -86,40 +100,20 @@ export default {
       });
     }
 
-    function hitCircle(a, b, dist, ma, mb) {
-      const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz);
-      if (d >= dist || d === 0) return false;
-      const nx = dx / d, nz = dz / d, rel = (a.vx - b.vx) * nx + (a.vz - b.vz) * nz;
-      const push = (dist - d) / 2;
-      a.x -= nx * push; a.z -= nz * push; b.x += nx * push; b.z += nz * push;
-      if (rel <= 0) return false;
-      const j = 1.75 * rel / (1 / ma + 1 / mb);
-      a.vx -= j / ma * nx; a.vz -= j / ma * nz; b.vx += j / mb * nx; b.vz += j / mb * nz;
-      return true;
-    }
     let lastClack = 0;
     function physics(dt) {
       const b = rolling;
       if (!b.gutter) b.vx += b.curve * dt * (b.z < 0 ? 1 : .25);
       b.x += b.vx * dt; b.z += b.vz * dt;
       if (!b.gutter && Math.abs(b.x) > HALF - BALL_R * .4 && b.z > DECK + .4) { b.gutter = true; b.x = Math.sign(b.x) * (HALF + .3); b.vx = 0; ctx.sound('bad'); }
-      const live = pins.filter((p, i) => standing[i]);
-      for (const pin of live) {
-        if (!b.gutter && b.z > DECK - 3.4 && hitCircle(b, pin, BALL_R + PIN_R, 5, 1) && ctx.time - lastClack > .08) { lastClack = ctx.time; ctx.sound('pins'); }
-      }
-      for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++)
-        if (hitCircle(live[i], live[j], PIN_R * 2 + (live[i].down || live[j].down ? .22 : 0), 1, 1)) live[j].vx += (ctx.rng() - .5) * .4;
-      for (const pin of live) {
-        pin.x += pin.vx * dt; pin.z += pin.vz * dt;
-        pin.vx *= Math.exp(-dt * 2.2); pin.vz *= Math.exp(-dt * 2.2);
-        const speed = Math.hypot(pin.vx, pin.vz);
-        if (!pin.down && speed > .7) { pin.down = true; pin.axis.set(pin.vz, 0, -pin.vx).normalize(); }
-      }
+      b.y = b.gutter ? BALL_R - .15 : BALL_R;
+      const knock = sim.step(dt, b.z < DECK - 3.4 ? null : b, BALL_R);
+      if (knock > 1.2 && ctx.time - lastClack > .08) { lastClack = ctx.time; ctx.sound('pins'); }
     }
     function settle() {
       const s = players[turn];
       let count = 0;
-      pins.forEach((pin, i) => { if (standing[i] && pin.down) { standing[i] = false; count++; } });
+      pins.forEach((pin, i) => { if (standing[i] && sim.down(pin.body)) { standing[i] = false; count++; } });
       const before = progress(s.rolls, FRAMES);
       s.rolls.push(count);
       const all = standing.every(x => !x);
@@ -150,22 +144,18 @@ export default {
       tick(dt) {
         if (rolling) {
           rolling.time += dt;
-          for (let i = 0; i < 4; i++) physics(dt / 4);
-          bowl.position.set(rolling.x, rolling.gutter ? BALL_R - .15 : BALL_R, rolling.z);
-          bowl.rotation.x -= dt * 14;
+          const n = Math.max(1, Math.ceil(dt / .006));
+          for (let i = 0; i < n; i++) physics(dt / n);
+          bowl.position.set(rolling.x, rolling.y, rolling.z);
+          bowl.rotation.x += rolling.vz * dt / BALL_R;
+          bowl.rotation.z -= rolling.vx * dt / BALL_R;
           if (rolling.z < DECK - 3.6) { rolling.vz = 0; rolling.vx = 0; rolling.curve = 0; bowl.visible = false; }
           else bowl.visible = true;
           if (rolling.z < -5) ctx.stage.camera([0, 4.6, -3.5], [0, 0, DECK - 1]);
-          const moving = pins.some((p, i) => standing[i] && Math.hypot(p.vx, p.vz) > .15);
-          if (rolling.z < DECK - 3.5 && !moving) quiet += dt;
+          if (rolling.z < DECK - 3.5 && !sim.moving()) quiet += dt;
+          draw();
           if (quiet > .8 || rolling.time > 8) { bowl.visible = true; settle(); }
         }
-        pins.forEach((pin, i) => {
-          if (!standing[i]) return;
-          if (pin.down) pin.fall = Math.min(1, pin.fall + dt * 4);
-          pin.g.position.set(pin.x, pin.fall * .14, pin.z);
-          pin.g.quaternion.setFromAxisAngle(pin.axis, pin.fall * 1.5);
-        });
       },
     };
   },

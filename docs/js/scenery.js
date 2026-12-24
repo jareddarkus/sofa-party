@@ -193,7 +193,7 @@ function stars(radius) {
 
 export function createScenery(game, stage, dark = false) {
   if (game === 'planes') return openSky(dark);
-  const sea = game === 'sumo';
+  const sea = game === 'sumo' || game === 'trivia';
   const { x, back } = ARENA[game] ?? ARENA.lobby;
   const ground = stage.ground ?? 0, theme = dark ? 'night' : THEME[game] ?? 'day', colors = SKY[theme], night = theme === 'night';
   const spooky = THEME[game] === 'night';

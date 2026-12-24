@@ -1,11 +1,12 @@
 // Trampillas: walk to your answer; wrong floors open and you fall into the void.
-import { box, label, THREE } from '../stage.js';
+import { box, cyl, ball, label, THREE } from '../stage.js';
 import { buildQuestions } from '../rules/questions.js';
 import { esc, nameTag } from './common.js';
 
 const COLORS = ['#ef6f6c', '#4f8fe0', '#f2b63c', '#4fb286'];
 const LETTERS = ['A', 'B', 'C', 'D'];
 const LIVES = 3, MAX = 12, TIME = 20;
+const POOL = -7;             // the water, far below the platforms
 
 export default {
   create(ctx) {
@@ -16,6 +17,8 @@ export default {
     const players = ctx.players.map((p, i) => ({ p, id: p.id, lives: LIVES, score: 0, i }));
     let number = 0, q, options, picks, phase, left, timer, lastCat;
     ctx.stage.sky = '#2b2350';
+    ctx.stage.ground = POOL;
+    const drops = [];
     const doors = [], texts = [];
     for (let i = 0; i < 4; i++) {
       const x = (i - 1.5) * 4.1;
@@ -27,8 +30,13 @@ export default {
       const l = label(LETTERS[i], { size: 1, color: '#fff', bg: COLORS[i], width: 1 });
       l.position.set(x, .9, 2.4);
       texts.push(ctx.stage.add(l));
-      ctx.stage.add(box(.25, 8, .25, '#1b1636', x - 2.05, -4.1, -2.3), box(.25, 8, .25, '#1b1636', x - 2.05, -4.1, 2.3));
     }
+    // tall striped legs standing in the water, and a rail round each end
+    for (const x of [-8.35, -4.1, 0, 4.1, 8.35]) for (const z of [-4.8, -2.3, 2.3]) {
+      ctx.stage.add(cyl(.2, .26, -POOL + .4, '#e9e4f7', x, POOL / 2 - .35, z, 12));
+      for (const y of [-2, -4.4]) ctx.stage.add(cyl(.27, .27, .5, '#8d7bd6', x, y, z, 12));
+    }
+    for (const z of [-2.3, 2.3]) ctx.stage.add(box(17, .35, .3, '#8d7bd6', 0, -.45, z));
     ctx.stage.add(box(17, .3, 2.6, '#cfc6ea', 0, -.15, -3.7));
     players.forEach(s => {
       s.actor = ctx.stage.actor(s.p, .85);
@@ -37,14 +45,17 @@ export default {
       nameTag(ctx, s.actor);
       s.fall = 0;
     });
-    ctx.stage.camera([0, 11, 15.5], [0, -2.6, -.6], true);
+    ctx.stage.camera([0, 7.5, 18], [0, -2.6, -.6], true);
     const alive = () => players.filter(s => s.lives > 0);
 
     function hud(extra = '') {
-      const tops = players.map(s => `<span class="pill" style="border-color:${s.p.color};opacity:${s.lives ? 1 : .4}">${esc(s.p.name)} ${'❤️'.repeat(s.lives) || '💀'} ${s.score}</span>`).join('');
-      ctx.hud(`<div class="bar" style="white-space:normal;flex-wrap:wrap;justify-content:center;width:80%">${tops}</div>
-        <div class="panel low" style="width:80%"><div>${esc(q.cat)} · Pregunta ${number}${phase === 'ask' ? ` · ⏱ ${Math.ceil(left)}` : ''}</div><div class="big">${esc(q.q)}</div>
-        <div class="answers">${options.map((o, i) => `<div style="background:${COLORS[i]};opacity:${phase === 'show' && o !== q.a ? .25 : 1}">${LETTERS[i]} · ${esc(o)}</div>`).join('')}</div>${extra}</div>`);
+      const rows = players.map(s => `<p style="opacity:${s.lives ? 1 : .45}"><i style="background:${s.p.color}"></i><b>${esc(s.p.name)}</b><em>${'♥'.repeat(s.lives) || '💀'}</em><span>${s.score}</span></p>`).join('');
+      // once the doors open the question gets out of the way, so the fall can be seen
+      const panel = phase === 'show'
+        ? `<div class="panel low"><div class="big">✔ ${LETTERS[options.indexOf(q.a)]} · ${esc(q.a)}</div></div>`
+        : `<div class="panel low" style="width:80%"><div>${esc(q.cat)} · Pregunta ${number}${phase === 'ask' ? ` · ⏱ ${Math.ceil(left)}` : ''}</div><div class="big">${esc(q.q)}</div>
+        <div class="answers">${options.map((o, i) => `<div style="background:${COLORS[i]}">${LETTERS[i]} · ${esc(o)}</div>`).join('')}</div>${extra}</div>`;
+      ctx.hud(`<div class="tally">${rows}</div>${panel}`);
     }
 
     function ask() {
@@ -107,6 +118,15 @@ export default {
       ctx.wait(4.5, ask);
     }
 
+    function splash(x, z) {
+      ctx.sound('pop');
+      for (let i = 0; i < 26; i++) {
+        const d = ctx.stage.add(ball(.08 + ctx.rng() * .14, i % 3 ? '#8fe0f0' : '#ffffff', x, POOL + .2, z));
+        const a = ctx.rng() * 6.28, out = 1 + ctx.rng() * 3;
+        drops.push({ d, vx: Math.cos(a) * out, vy: 4 + ctx.rng() * 7, vz: Math.sin(a) * out });
+      }
+    }
+
     function finish() {
       const top = Math.max(...players.map(s => s.score + s.lives * 50));
       ctx.end({ winners: players.filter(s => s.score + s.lives * 50 === top && top > 0).map(s => s.id), scores: Object.fromEntries(players.map(s => [s.id, s.score])) });
@@ -123,6 +143,12 @@ export default {
         if (alive().every(a => picks[a.id] !== undefined)) { ctx.cancel(timer); timer = ctx.wait(2, reveal); }
       },
       tick(dt) {
+        for (let i = drops.length - 1; i >= 0; i--) {
+          const k = drops[i];
+          k.vy -= 16 * dt;
+          k.d.position.x += k.vx * dt; k.d.position.y += k.vy * dt; k.d.position.z += k.vz * dt;
+          if (k.d.position.y < POOL) { k.d.removeFromParent(); drops.splice(i, 1); }
+        }
         if (phase === 'ask') {
           const before = Math.ceil(left);
           left = Math.max(0, left - dt);
@@ -132,10 +158,12 @@ export default {
         const right = options.indexOf(q.a);
         doors.forEach((d, i) => { if (i < options.length && i !== right) d.rotation.z = Math.max(-1.6, d.rotation.z - dt * 6); });
         for (const s of players) if (s.fall) {
+          const p = s.actor.group.position, was = p.y;
           s.fall += dt;
-          s.actor.group.position.y -= s.fall * s.fall * 14 * dt;
-          s.actor.group.rotation.y += dt * 4;
-          if (s.actor.group.position.y < -14) s.actor.group.visible = false;
+          if (p.y > POOL) { p.y -= Math.min(16, s.fall * 14) * dt; s.actor.group.rotation.y += dt * 4; }
+          else p.y -= 1.5 * dt;                                    // sinking slowly
+          if (was > POOL && p.y <= POOL) splash(p.x, p.z);
+          if (p.y < POOL - 2) s.actor.group.visible = false;
         }
       },
     };

@@ -22,7 +22,7 @@ function textured(material, kind) {
     shader.vertexShader = 'varying vec3 grainAt;\n' + shader.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n  grainAt = (modelMatrix * vec4(transformed, 1.)).xyz;');
     shader.fragmentShader = 'uniform sampler2D grain; varying vec3 grainAt;\n' + shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
   // two sizes mixed, so the repeat does not show
-  float g = texture2D(grain, grainAt.xz / ${TILE[kind].toFixed(1)}).r;
+  float g = texture2D(grain, vec2(grainAt.x, -grainAt.z) / ${TILE[kind].toFixed(1)}).r;      // tufts point away from the camera
   ${kind === 'grass' || kind === 'sand' ? 'diffuseColor.rgb *= g * 1.1;' : `diffuseColor.rgb *= g * texture2D(grain, grainAt.zx / ${(TILE[kind] * 4.7).toFixed(1)}).r * 1.3;`}`);
   };
   m.customProgramCacheKey = () => 'grain-' + kind;

@@ -157,8 +157,12 @@
   #results .gain{color:#2f9e68;text-align:right}
   #how{border:0;border-radius:32px}
   body.playing-game #top{bottom:auto;top:1em;font-size:.8em}
-  .scores{top:5em}
   body.playing-game .bar{max-width:66vw}
+  .tally{position:absolute;left:1em;top:1em;display:grid;grid-template-columns:auto auto auto auto;gap:.2em .6em;align-items:center;background:rgba(255,250,240,.92);border-radius:16px;padding:.55em .8em;font-size:.95em;box-shadow:0 6px 18px rgba(30,20,60,.2)}
+  .tally p{display:contents}
+  .tally i{width:.7em;height:.7em;border-radius:50%}
+  .tally em{font-style:normal;color:#e8443f;min-width:2.6em;letter-spacing:.05em}
+  .tally span{font-weight:900;text-align:right}
 </style>
 <script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 </head>

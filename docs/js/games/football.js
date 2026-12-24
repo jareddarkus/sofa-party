@@ -1,6 +1,7 @@
 // Balón gigante: chunky football with a ball taller than the players.
 import { box, cyl, mesh, THREE } from '../stage.js';
 import { clamp, teams, chip, nameTag } from './common.js';
+import { goalNet, NET_DEPTH } from './goalnet.js';
 
 const W = 12, D = 7.5, GOAL = 3.2, BR = 1.5, PR = .7, TIME = 180, TARGET = 5;
 const GRAVITY = 20, BOUNCE = .62, BAR = 3.4, REACH = PR + BR + 1.1;
@@ -58,8 +59,9 @@ export default {
     for (const z of [-D, D]) ctx.stage.add(box(W * 2, .7, .25, '#fffaf0', 0, .35, z * 1.02));
     for (const [side, x] of [-W, W].entries()) {
       for (const z of [-1, 1]) ctx.stage.add(box(.25, .7, D - GOAL, '#fffaf0', x * 1.01, .35, z * (D + GOAL) / 2), cyl(.16, .16, 3.4, COLORS[side], x, 1.7, z * GOAL));
-      ctx.stage.add(box(.25, .25, GOAL * 2, COLORS[side], x, 3.4, 0), box(.1, 3.4, GOAL * 2, '#dfe8ee', x * 1.14, 1.7, 0, { transparent: true, opacity: .35 }));
+      ctx.stage.add(box(.25, .25, GOAL * 2, COLORS[side], x, 3.4, 0));
     }
+    const nets = [0, 1].map(side => goalNet(ctx.stage, side, W, GOAL, 3.4));
     const ball = new THREE.Group();
     ball.add(leather(BR));
     ball.position.set(0, BR, 0);
@@ -203,6 +205,21 @@ export default {
       if (rate > .01) ball.rotateOnWorldAxis(spin.divideScalar(rate), rate * dt);
     }
 
+    // after a goal the ball carries on into the net and comes to rest there
+    function inNet(dt) {
+      for (let n = 0; n < 3; n++) {
+        flight(dt / 3);
+        const deep = W + NET_DEPTH - BR * .75;
+        if (Math.abs(b.x) > deep) { b.x = Math.sign(b.x) * deep; b.vx *= -.15; b.vz *= .7; }
+        const room = GOAL - BR * .8;
+        if (Math.abs(b.x) > W && Math.abs(b.z) > room) { b.z = Math.sign(b.z) * room; b.vz *= -.3; }
+      }
+      const slow = Math.exp(-dt * 1.6);
+      b.vx *= slow; b.vz *= slow;
+      ball.position.set(b.x, b.y, b.z);
+      turnBall(dt);
+    }
+
     reset();
     hud();
     return {
@@ -215,7 +232,8 @@ export default {
       },
       tick(dt) {
         if (done) return;
-        if (pause > 0) { pause -= dt; return; }
+        for (const net of nets) net.update(dt, b, BR);
+        if (pause > 0) { pause -= dt; if (pause > 10) inNet(dt); return; }
         const before = Math.ceil(left);
         left -= dt;
         for (const c of players) {

@@ -60,9 +60,12 @@ export function fencePose(root, s) {
     foot.updateWorldMatrix(false, true);
   });
   // the sword arm, elbow low and out; the other one up behind for balance
-  reach(b.UpperArmR, b.LowerArmR, armA, armB, s.hand, s.right.clone().addScaledVector(Y, -1.2));
-  const back = at(b.UpperArmL).addScaledVector(s.forward, -.34 - s.shift * .5).addScaledVector(s.right, -.3).addScaledVector(Y, .24 - s.crouch);
-  reach(b.UpperArmL, b.LowerArmL, armA, armB, back, Y.clone().negate().addScaledVector(s.right, -1));
+  reach(b.UpperArmR, b.LowerArmR, armA, armB, s.hand, s.elbows?.[0] ?? s.right.clone().addScaledVector(Y, -1.2));
+  const back = s.off ?? at(b.UpperArmL).addScaledVector(s.forward, -.34 - s.shift * .5).addScaledVector(s.right, -.3).addScaledVector(Y, .24 - s.crouch);
+  reach(b.UpperArmL, b.LowerArmL, armA, armB, back, s.elbows?.[1] ?? Y.clone().negate().addScaledVector(s.right, -1));
   b.FistR.getWorldPosition(s.fist);
+  // part of the way there, when fading in from the clip that is playing
+  const rest = 1 - (s.weight ?? 1);
+  if (rest > 0) for (const m of moved) { m.bone.quaternion.slerp(m.q, rest); m.bone.position.lerp(m.p, rest); }
   return moved;
 }

@@ -282,7 +282,7 @@ export function createAvatar(look) {
       moved = [];
       rig?.mixer.update(dt);
       if (kicking > 0) { swing(); kicking -= dt; }
-      inner.rotation.y = stance?.twist ?? 0;          // side on, sword shoulder forward
+      inner.rotation.y = (stance?.twist ?? 0) * (stance?.weight ?? 1);         // side on, sword shoulder forward
       if (stance && rig) moved = fencePose(inner, stance);
     },
     fence(s) { stance = s; },

@@ -1,6 +1,7 @@
 // Shared engine for tennis and ping pong: the ball flies between two ends, you swing when it reaches you.
 import { box, cyl, ball as sphere, THREE } from '../stage.js';
 import { esc, clamp, teams, chip, nameTag } from './common.js';
+import { athlete, length } from '../athlete.js';
 
 export function rally(ctx, cfg) {
   const t = teams(ctx);
@@ -20,17 +21,21 @@ export function rally(ctx, cfg) {
     face.rotation.x = Math.PI / 2;
     racket.add(face);
     ctx.stage.add(racket);
-    players.push({ p, id: p.id, s, dir, lane, actor, racket, swingT: 0, home: [lane, dir * cfg.stand] });
+    // where this player's shot will land: it follows their phone
+    const mark = ctx.stage.add(cyl(halfW * .13, halfW * .13, .02, p.color, 0, cfg.surface + .02, 0, 24));
+    mark.visible = false;
+    players.push({ p, id: p.id, s, dir, lane, actor, racket, mark, aim: 0, act: null, dest: [lane, dir * cfg.stand], body: athlete(actor, 'guard'), home: [lane, dir * cfg.stand] });
   }));
   const points = [0, 0];
   let state = 'serve', shot = null, serverSide = 0, shots = 0, timer, hitter = null;
 
   const label = () => cfg.label(points);
-  function hud(message = '') {
+  function hud(message = '', small = false) {
     ctx.hud(`<div class="bar">${chip({ name: t.name(0), color: players[0].p.color }, ` · ${label()[0]}`)}${chip({ name: t.name(1), color: players.find(p => p.s === 1).p.color }, ` · ${label()[1]}`)}</div>
-      ${message ? `<div class="panel low big">${esc(message)}</div>` : ''}`);
+      ${message ? `<div class="panel ${small ? 'timing' : 'low big'}">${esc(message)}</div>` : ''}`);
   }
-  const padView = (s, title, text) => ({ k: 'swing', hold: false, title, text, round: 0, botEvery: 0 });
+  const padView = (s, title, text) => ({ k: 'paddle', title, text, round: 0, botEvery: 0 });
+  const spot = (p, power = .6) => ({ x: p.aim * halfW * .86, z: -p.dir * halfL * (.5 + power * .35) });
 
   function serveSetup() {
     state = 'serve';
@@ -39,49 +44,53 @@ export function rally(ctx, cfg) {
     hitter = players.find(p => p.id === server);
     hud(`Saca ${hitter.p.name}`);
     for (const p of players) {
-      p.actor.walkTo(p.home[0], p.home[1], 6, () => p.actor.face(p.home[0], 0));
+      p.dest = [...p.home]; p.act = null;
       ctx.view(p.id, { ...padView(p.s, p === hitter ? '¡Tu saque!' : 'Atento…', p === hitter ? 'Haz un swing para sacar' : 'Golpea cuando la bola llegue a ti'),
-        bot: p === hitter ? () => ({ swing: { power: .5, dir: ctx.rng() - .5, spin: 0 } }) : undefined, botDelay: 1.2 });
+        bot: p === hitter ? () => ({ swing: { power: .5, aim: ctx.rng() - .5 } }) : undefined, botDelay: 1.2 });
     }
     ctx.buzz(hitter.id);
     ctx.cancel(timer);
-    timer = ctx.wait(8, () => hit(hitter, { power: .4, dir: 0, spin: 0 }));
+    timer = ctx.wait(12, () => hit(hitter, { power: .4 }));
   }
 
   // send the ball to the other end
-  function launch(from, p, swing, quality) {
+  function launch(from, p, swing, quality, early) {
     const power = clamp(+swing.power || .5, .1, 1);
     const toDir = -p.dir;
-    const wild = quality < .45 ? (1 - quality) * halfW * .9 : 0;
-    const x = clamp((+swing.dir || 0) * halfW * 1.1 * p.dir, -halfW * .95, halfW * .95) + (ctx.rng() - .5) * (wild * 2 + halfW * .2);
-    // hard, badly timed shots can sail long
-    const depth = halfL * (.45 + power * .45) + (quality < .5 && power > .8 ? halfL * .35 : 0);
-    const bounce = { x, z: toDir * depth };
+    // the ball goes exactly where the marker was; only bad timing pushes it off
+    const bounce = spot(p, power);
+    if (quality < .4) { bounce.x += (early ? -1 : 1) * (.4 - quality) * halfW * 2.4; bounce.z *= 1 + (.4 - quality) * 3; }
+    const x = bounce.x;
     const out = Math.abs(x) > halfW || Math.abs(bounce.z) > halfL;
     const speed = flight * (1.35 - power * .55) * Math.max(.72, 1 - shots * .025);
     const receiver = players.filter(o => o.s !== p.s).sort((a, b) => Math.abs(a.lane - x) - Math.abs(b.lane - x))[0];
-    const end = { x: x + (x - from.x) * .28 + (+swing.spin || 0) * halfW * .35, z: toDir * cfg.stand * .93 };
+    const end = { x: x + (x - from.x) * .28, z: toDir * cfg.stand * .93 };
     end.x = clamp(end.x, -halfW * 1.15, halfW * 1.15);
     shot = { from: { ...from }, bounce, end, t: 0, t1: speed, t2: speed * .55, out, receiver, swung: false, side: p.s };
-    receiver.actor.walkTo(end.x - receiver.dir * .55, end.z + receiver.dir * .05, 7, () => receiver.actor.face(receiver.actor.group.position.x, 0));
+    // forehand or backhand depending on which side the ball comes to
+    const fore = (end.x - receiver.actor.group.position.x) * receiver.dir >= -.15;
+    receiver.dest = [clamp(end.x - receiver.dir * (fore ? .62 : -.1) * cfg.scale, -halfW * 1.4, halfW * 1.4), end.z + receiver.dir * .25];
+    receiver.act = { name: fore ? 'fore' : 'back', at: ctx.time + speed * 1.5, waiting: true };
     ctx.view(receiver.id, { ...padView(receiver.s, '¡Va a por ti!', 'Golpea cuando llegue'),
       // bots time their swing on the moment the ball arrives
-      bot: () => ({ swing: { power: .35 + ctx.rng() * .65, dir: ctx.rng() * 1.6 - .8, spin: ctx.rng() - .5 } }),
-      botDelay: out ? 99 : shot.t1 + shot.t2 * (ctx.rng() < .85 ? .75 + ctx.rng() * .3 : .1) });
+      bot: () => ({ swing: { power: .35 + ctx.rng() * .65, aim: ctx.rng() * 1.7 - .85 } }),
+      botDelay: out ? 99 : botMoment(ctx.rng()) });
   }
 
-  function hit(p, swing, quality = 1) {
+  // mostly on time, now and then early, now and then not at all
+  const botMoment = r => r < .8 ? shot.t1 + shot.t2 * (.75 + ctx.rng() * .3) : r < .9 ? shot.t1 + shot.t2 * .05 : 99;
+
+  function hit(p, swing, quality = 1, early = false) {
     ctx.cancel(timer);
     state = 'play';
     shots++;
     if (shots % 6 === 0) { ctx.banner(`🔥 ¡Peloteo de ${shots}!`, 1.2); ctx.sound('good'); }
     hitter = p;
-    p.swingT = .35;
-    p.actor.play('1H_Melee_Attack_Slice_Diagonal', true, .6);
+    p.act = { name: p.act?.name ?? 'fore', at: ctx.time + .03 };
     ctx.sound(cfg.sound);
     const from = { x: p.actor.group.position.x + p.dir * .4, z: p.actor.group.position.z - p.dir * .3 };
     ctx.stage.fx.hit(from.x + p.dir * .4, 1.6, from.z, '#ffffff', .55);
-    launch(from, p, swing, quality);
+    launch(from, p, swing, quality, early);
   }
 
   function point(side, why) {
@@ -115,22 +124,24 @@ export function rally(ctx, cfg) {
   return {
     input(id, msg) {
       const p = players.find(p => p.id === id);
+      if (p && msg.aim != null) p.aim = clamp(+msg.aim || 0, -1, 1);
       if (!p || !msg.swing) return;
+      if (msg.swing.aim != null) p.aim = clamp(+msg.swing.aim || 0, -1, 1);
       // swinging non-stop is not a way to return everything: a swing straight after another is a whiff
       const hasty = ctx.time - (p.lastSwing ?? -9) < .7;
       p.lastSwing = ctx.time;
       if (hasty) return;
-      p.swingT = .3;
       if (state === 'serve') { if (p === hitter) hit(p, msg.swing); return; }
       if (state !== 'play' || p !== shot.receiver || shot.swung || shot.out) return;
-      // the swing counts from the bounce until a little after the ball arrives
-      const k = (shot.t - shot.t1) / shot.t2;
+      // judged at the moment the swing was made, not when the message got here (phone, network and screen all add delay)
+      const k = (shot.t - clamp(+msg.swing.lag || 0, 0, .25) - shot.t1) / shot.t2;
       if (k < -.35) return;                    // much too early: nothing happens yet
       shot.swung = true;
       if (k > 1.45) return;
       const quality = 1 - Math.min(1, Math.abs(k - .9) / 1.1);
       ctx.buzz(id);
-      hit(p, msg.swing, quality);
+      hud(quality > .75 ? '¡Perfecto!' : quality > .4 ? '¡Bien!' : k < .9 ? '¡Muy pronto!' : '¡Muy tarde!', true);
+      hit(p, msg.swing, quality, k < .9);
     },
     tick(dt) {
       if (state === 'serve' && hitter) {
@@ -149,9 +160,23 @@ export function rally(ctx, cfg) {
       shadow.position.x = ball.position.x; shadow.position.z = ball.position.z;
       for (const p of players) {
         const g = p.actor.group.position;
-        p.swingT = Math.max(0, p.swingT - dt);
-        p.racket.position.set(g.x + p.dir * .55 * cfg.scale, g.y + .8 * cfg.scale, g.z - p.dir * .1);
-        p.racket.rotation.set(0, 0, -p.dir * (.5 - Math.sin(p.swingT / .35 * Math.PI) * 2.2));
+        // side steps, always facing the net
+        const dx = p.dest[0] - g.x, dz = p.dest[1] - g.z, far = Math.hypot(dx, dz), step = Math.min(far, dt * Math.min(7, 2 + far * 5));
+        if (far > .001) { g.x += dx / far * step; g.z += dz / far * step; }
+        p.actor.group.rotation.y = p.dir > 0 ? Math.PI : 0;
+        let t = p.act ? ctx.time - p.act.at : 0;
+        if (p.act?.waiting) t = Math.min(t, -.17);          // racket back, waiting for the real swing
+        if (p.act && t > length(p.act.name)) p.act = null;
+        p.body.update(dt, p.act?.name, t, false, Math.min(1, far * 2.5));
+        // the racket is in the hand, pointing away from the chest
+        const hand = p.body.s.fist.lengthSq() ? p.body.s.fist : p.body.s.hand;
+        p.racket.position.copy(hand);
+        const out = hand.clone().sub(new THREE.Vector3(g.x, 1.15 * cfg.scale, g.z));
+        out.y = out.y * .4 + .5 * cfg.scale;
+        p.racket.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), out.normalize());
+        p.racket.scale.setScalar(cfg.scale * .75);
+        p.mark.visible = (state === 'serve' && p === hitter) || (state === 'play' && p === shot?.receiver && !shot.swung);
+        if (p.mark.visible) { const m = spot(p); p.mark.position.set(m.x, cfg.surface + .02, m.z); }
       }
     },
   };

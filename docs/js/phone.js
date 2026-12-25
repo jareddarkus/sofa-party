@@ -147,7 +147,7 @@ function show(view) {
   if (editing) return;
   header();
   renderView(main, view, {
-    send: g => conn.send({ g }),
+    send: (g, live) => conn.send({ g }, live),
     point: m => conn.send(m),
     act: (act, arg) => conn.send({ act, arg }),
     color,
@@ -163,6 +163,8 @@ function connect() {
   header();
   waiting();
   conn = joinRoom(code, pid, {
+    // shown beside the version, so a slow connection can be told apart from a slow game
+    onLink: l => mark(`${l.direct ? 'WiFi' : 'Internet'} ${Math.round(l.ms)} ms`),
     onHost: up => up ? hello() : editing || screen('<h2>La tele se ha desconectado</h2><p>Ábrela otra vez y volverás solo.</p>'),
     onStatus: up => { if (!up && !editing) screen('<h2>Reconectando…</h2>'); },
     onData: d => {

@@ -39,9 +39,9 @@ export function swordPad(main, v, io) {
   const send = (b, n) => {
     mark.style.transform = `rotate(${Math.atan2(b[0], b[1])}rad) scaleY(${Math.max(.25, Math.hypot(b[0], b[1]))})`;
     const now = performance.now();
-    if (now - sent < 33) return;
+    if (now - sent < 16) return;
     sent = now;
-    io.send({ b: round(b), n: n && round(n), s: Math.round(speed * 10) / 10 });
+    io.send({ b: round(b), n: n && round(n), s: Math.round(speed * 10) / 10 }, true);
     speed = 0;
   };
   listen = e => {

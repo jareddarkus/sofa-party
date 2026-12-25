@@ -143,3 +143,16 @@ button.big{font-size:18px;padding:1em;border-radius:16px}
 /* which version this is */
 .ver{display:block;text-align:center;font:800 22px system-ui,sans-serif;opacity:.55;margin-top:4px}
 #who[data-v]::after{content:" · " attr(data-v);font-weight:600;opacity:.6}
+
+/* aiming controllers: ping pong, tennis, bowling */
+.aimpad{display:flex;flex-direction:column;gap:12px;height:100%;align-items:stretch;text-align:center;touch-action:none;user-select:none;-webkit-user-select:none}
+.aimpad p{margin:0;opacity:.7}
+.aimpad .aimbar{position:relative;height:16px;border-radius:8px;background:rgba(0,0,0,.09)}
+.aimpad .aimbar i{position:absolute;top:-6px;left:50%;width:28px;height:28px;margin-left:-14px;border-radius:50%;background:var(--me,#17181c)}
+.aimpad #center{font-size:1.3em;padding:18px}
+.aimpad .zone{flex:1;min-height:150px;border-radius:24px;background:rgba(0,0,0,.06);display:flex;align-items:center;justify-content:center;padding:16px;font-weight:700;touch-action:none}
+.aimpad .zone.throw{background:var(--me,#17181c);color:#fff;font-size:1.15em}
+.aimpad .zone.active{transform:scale(.97)}
+.aimpad label{display:flex;flex-direction:column;gap:6px;font-weight:700}
+
+#hud .panel.timing{left:auto;right:1em;top:40%;bottom:auto;transform:none;font-weight:800;font-size:1.3em;padding:.4em .9em}

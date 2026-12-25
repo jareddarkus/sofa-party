@@ -156,3 +156,5 @@ button.big{font-size:18px;padding:1em;border-radius:16px}
 .aimpad label{display:flex;flex-direction:column;gap:6px;font-weight:700}
 
 #hud .panel.timing{left:auto;right:1em;top:40%;bottom:auto;transform:none;font-weight:800;font-size:1.3em;padding:.4em .9em}
+
+#meter{position:fixed;left:8px;bottom:6px;z-index:99;font:700 13px system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}

@@ -133,7 +133,7 @@ export default {
 
     function drive(k, dt) {
       const [ix, iy] = k.done ? [clamp(-angle(Math.atan2(track.point(k.index + 14).x - k.x, track.point(k.index + 14).z - k.z) - k.heading) * 2, -1, 1), 0] : k.input;
-      k.steer += (ix - k.steer) * Math.min(1, dt * 9);
+      k.steer += (ix - k.steer) * Math.min(1, dt * 24);
       k.boost -= dt; k.spin -= dt; k.shield -= dt; k.star -= dt;
       if (k.rolling > 0 && (k.rolling -= dt) <= 0) phone(k);
 

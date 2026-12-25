@@ -187,7 +187,7 @@ export default {
     function place(f, dt) {
       const g = f.actor.group, s = f.pose;
       f.attack -= dt; f.hurt -= dt;
-      f.dir = mix(f.dir, f.want, Math.min(1, dt * 28));
+      f.dir = mix(f.dir, f.want, Math.min(1, dt * 60));
       let shown = f.dir;
       if (f.stun > .45) shown = mix(f.dir, [f.dir[0], .9, -.5], .7);      // knocked back
       // gliding to the new spot with quick little steps

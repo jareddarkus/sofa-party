@@ -323,6 +323,7 @@ function goLobby() {
 function stopMatch() {
   match?.dispose();
   match = null;
+  audio.hush();
 }
 
 const results = { view: null };
@@ -353,6 +354,7 @@ const env = {
     clearTimeout(bannerTimer);
     bannerTimer = setTimeout(() => b.classList.add('hidden'), seconds * 1000);
   },
+  speak: (text, lang) => audio.speak(text, lang),
   sound: name => {
     audio.sfx(name);
     react(name);

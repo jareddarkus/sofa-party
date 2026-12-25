@@ -43,6 +43,7 @@ export function createMatch(game, players, env) {
     hud: html => env.hud?.(html),
     banner: (text, seconds = 2) => env.banner?.(text, seconds),
     sound: name => env.sound?.(name),
+    speak: (text, lang) => env.speak?.(text, lang),
     sketch: env.sketch ?? { show() {}, stroke() {}, clear() {}, hide() {} },
     wait(seconds, fn) {
       const id = nextTimer++;

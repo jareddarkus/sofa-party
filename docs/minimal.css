@@ -164,3 +164,6 @@ button.big{font-size:18px;padding:1em;border-radius:16px}
 .pointerbar.big .trackpad{flex:1;min-height:200px;display:grid;place-items:center}
 .pointerbar.big button{font-size:1.3em;padding:18px}
 .pointerbar.big .primary{font-size:1.8em;padding:34px}
+
+/* what the narrator is saying */
+#hud .panel .story{margin-top:.6em;max-width:36em;font-size:1.15em;font-style:italic;font-weight:600;line-height:1.35}

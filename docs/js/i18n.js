@@ -734,6 +734,7 @@ for (const line of EN.trim().split('\n')) {
 patterns.sort((a, b) => b.weight - a.weight);
 
 let spanish = false;
+export const isSpanish = () => spanish;
 export const setSpanish = on => { spanish = !!on; document.documentElement.lang = spanish ? 'es' : 'en'; };
 
 const EDGE = /^([^\p{L}\p{N}¡¿+]*)([\s\S]*?)(\s*[^\p{L}\p{N}!?.…)%º]*)$/u;

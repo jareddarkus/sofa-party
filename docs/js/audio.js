@@ -60,6 +60,20 @@ export function levels(musicSteps, sfxSteps) {
   if (player) { clearInterval(player.fading); player.volume = loud(player.song); }
 }
 
+// ---- a voice, for the narrator: the computer's own, at the volume of the effects ----
+export function speak(text, lang) {
+  const voices = globalThis.speechSynthesis;
+  if (!voices) return;
+  if (voices.pending) voices.cancel();                                 // never fall far behind the game
+  if (muted || !sfxLevel) return;
+  const u = new SpeechSynthesisUtterance(text.replace(/[\p{Extended_Pictographic}\uFE0F…]/gu, ' '));
+  const fits = voices.getVoices().filter(v => v.lang.replace('_', '-').startsWith(lang.slice(0, 2)));
+  u.voice = fits.find(v => /natural|online/i.test(v.name)) ?? fits.find(v => v.lang === lang) ?? fits[0] ?? null;
+  u.lang = lang; u.volume = sfxLevel; u.rate = 1; u.pitch = .85;
+  voices.speak(u);
+}
+export const hush = () => globalThis.speechSynthesis?.cancel();
+
 // ---- the audience ----
 const CROWD = ['applause', 'applause-light', 'cheer', 'cheer-big', 'ooh', 'aww', 'laugh', 'ambience'];
 async function loadSamples() {

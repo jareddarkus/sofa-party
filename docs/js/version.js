@@ -1,5 +1,5 @@
 // Bumped by one every time something is published, and shown beside the logo.
-export const VERSION = 'v5';
+export const VERSION = 'v6';
 
 let extra = '';
 // the television's frame rate, always in a corner: a slow picture feels exactly like a slow controller

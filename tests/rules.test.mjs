@@ -74,3 +74,34 @@ test('trivia has thousands-scale, well formed questions', () => {
     assert.equal(new Set(q.wrong).size, q.wrong.length, JSON.stringify(q));
   }
 });
+
+const sq = n => (8 - +n[1]) * 8 + 'abcdefgh'.indexOf(n[0]);
+const position = (pieces, turn = 'w', castle = {}) => {
+  const board = Array(64).fill(null);
+  for (const [at, p] of Object.entries(pieces)) board[sq(at)] = p;
+  return { board, turn, castle: { wK: false, wQ: false, bK: false, bQ: false, ...castle }, ep: null, half: 0, history: {} };
+};
+const find = (s, a, b, promo) => C.legalMoves(s).find(m => m.from === sq(a) && m.to === sq(b) && (!promo || m.promo === promo));
+
+test('chess special moves: castling, en passant, promotion', () => {
+  const king = position({ e1: 'wK', h1: 'wR', a1: 'wR', e8: 'bK' }, 'w', { wK: true, wQ: true });
+  assert.ok(find(king, 'e1', 'g1') && find(king, 'e1', 'c1'));
+  assert.equal(C.apply(king, find(king, 'e1', 'g1')).board[sq('f1')], 'wR');
+  assert.ok(!find(position({ e1: 'wK', h1: 'wR', f8: 'bR', a8: 'bK' }, 'w', { wK: true }), 'e1', 'g1'), 'not through check');
+  assert.ok(!find(position({ e1: 'wK', h1: 'wR', e8: 'bR', a8: 'bK' }, 'w', { wK: true }), 'e1', 'g1'), 'not out of check');
+  let s = position({ e1: 'wK', e8: 'bK', e5: 'wP', d7: 'bP' }, 'b');
+  s = C.apply(s, find(s, 'd7', 'd5'));
+  const taken = C.apply(s, find(s, 'e5', 'd6'));
+  assert.equal(taken.board[sq('d5')], null);
+  const pawn = position({ e1: 'wK', h8: 'bK', a7: 'wP' });
+  for (const p of ['Q', 'R', 'B', 'N']) assert.equal(C.apply(pawn, find(pawn, 'a7', 'a8', p)).board[sq('a8')], 'w' + p);
+});
+
+test('chess draws', () => {
+  assert.equal(C.status(position({ a8: 'bK', b6: 'wQ', e1: 'wK' }, 'b')).why, 'Ahogado: tablas');
+  assert.match(C.status(position({ a8: 'bK', e1: 'wK', c1: 'wB', f8: 'bB' })).why, /material/);
+  assert.match(C.status({ ...position({ a8: 'bK', e1: 'wK', a1: 'wR' }), half: 100 }).why, /50/);
+  let s = C.newGame(), result = C.status(s);
+  for (let i = 0; i < 2; i++) for (const [a, b] of [['g1', 'f3'], ['g8', 'f6'], ['f3', 'g1'], ['f6', 'g8']]) { s = C.apply(s, find(s, a, b)); result = C.status(s); }
+  assert.match(result.why, /repetición/);
+});

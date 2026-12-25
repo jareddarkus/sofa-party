@@ -25,7 +25,7 @@ function howto(main, v, io) {
 export function renderView(main, v, io) {
   // continuous controls stay in place while only their text changes
   const signature = v.k + (v.kart ? 'kart' : '') + JSON.stringify(v.buttons ?? '') + (v.hold ?? '') + (v.round ?? '');
-  if (['stick', 'swing', 'aim', 'draw', 'sword', 'volley', 'paddle', 'bowl', 'bow'].includes(v.k) && main.dataset.sig === signature && main.firstElementChild?.dataset.live) {
+  if (['stick', 'swing', 'aim', 'draw', 'sword', 'volley', 'paddle', 'bowl', 'bow', 'point'].includes(v.k) && main.dataset.sig === signature && main.firstElementChild?.dataset.live) {
     const h = main.querySelector('.head');
     if (h) h.innerHTML = head(v);
     if (v.k === 'stick') updatePad(main, v);
@@ -33,16 +33,20 @@ export function renderView(main, v, io) {
     return;
   }
   main.dataset.sig = signature;
-  if (v.k !== 'home' && v.k !== 'results') pointerOff();
+  if (!['home', 'results', 'point'].includes(v.k)) pointerOff();
+  // the same kind of screen again is only an update: animating it in again reads as a white flash
+  const again = main.dataset.kind === v.k;
+  main.dataset.kind = v.k;
   main.classList.remove('enter');
   void main.offsetWidth;
-  main.className = (['msg', 'buttons', 'results'].includes(v.k) ? 'center ' : '') + 'enter';
+  main.className = (['msg', 'buttons', 'results'].includes(v.k) ? 'center ' : '') + (again ? '' : 'enter');
   const set = html => { main.innerHTML = `<div class="head" data-live="1">${head(v)}</div>${html}`; };
 
   if (v.k === 'msg') {
     set((v.cards ? `<div class="cards">${v.cards.map(card).join('')}</div>` : '') + '');
   }
   else if (v.k === 'howto') howto(main, v, io);
+  else if (v.k === 'point') { set(''); pointerBar(main, io, true); main.querySelector('.pointerbar').classList.add('big'); }
   else if (v.k === 'home') home(main, v, io);
   else if (v.k === 'results') {
     set(v.leader ? `<div class="opts">${v.last ? '<button class="primary" data-a="newmatch">Partida nueva</button>' : '<button class="primary" data-a="menu">Siguiente juego</button><button data-a="again">Repetir juego</button>'}<button data-a="lobby">Sala</button></div>` : '<p>Mira la tele.</p>');

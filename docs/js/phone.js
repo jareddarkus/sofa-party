@@ -148,7 +148,7 @@ function show(view) {
   header();
   renderView(main, view, {
     send: (g, live) => conn.send({ g }, live),
-    point: m => conn.send(m),
+    point: m => conn.send(m, !!m.p),
     act: (act, arg) => conn.send({ act, arg }),
     color,
   });

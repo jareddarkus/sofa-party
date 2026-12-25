@@ -158,3 +158,9 @@ button.big{font-size:18px;padding:1em;border-radius:16px}
 #hud .panel.timing{left:auto;right:1em;top:40%;bottom:auto;transform:none;font-weight:800;font-size:1.3em;padding:.4em .9em}
 
 #meter{position:fixed;left:8px;bottom:6px;z-index:99;font:700 13px system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none}
+
+/* the pointer as the whole controller, for games played by pointing at the television */
+.pointerbar.big{flex:1;display:flex;flex-direction:column;gap:12px}
+.pointerbar.big .trackpad{flex:1;min-height:200px;display:grid;place-items:center}
+.pointerbar.big button{font-size:1.3em;padding:18px}
+.pointerbar.big .primary{font-size:1.8em;padding:34px}

@@ -543,7 +543,18 @@ function action(act, arg, from) {
 }
 
 // pointing at a button and pressing: the leader picks, everyone else just waves
-const cursors = createCursors($('#cursors'), (id, target) => {
+// where on the table a pointer lands
+const ray = new THREE.Raycaster(), table = new THREE.Plane(new THREE.Vector3(0, 1, 0), -.1), hit = new THREE.Vector3(), screenPoint = new THREE.Vector2();
+function onTable(c) {
+  ray.setFromCamera(screenPoint.set(c.x * 2 - 1, 1 - c.y * 2), camera);
+  return ray.ray.intersectPlane(table, hit) ? { x: hit.x, z: hit.z } : null;
+}
+const cursors = createCursors($('#cursors'), (id, target, c) => {
+  if (screen === 'playing' && !target) {
+    const at = !intro && onTable(c);
+    if (at) match?.point(id, at, true);
+    return;
+  }
   const act = target?.dataset.act;
   if (act && id === leader() && act !== 'full') { audio.sfx('tap'); action(act, target.dataset.arg, id); }
   else { audio.sfx('pop'); action('wave', null, id); }
@@ -696,7 +707,9 @@ function lens() {
 function step(dt) {
   if (!intro) match?.tick(dt);
   demo?.tick(dt);
-  cursors.update(dt, screen !== 'playing');
+  const pointing = screen === 'playing' && !intro ? match?.pointer : null;
+  cursors.update(dt, screen !== 'playing' || !!pointing, pointing);
+  if (pointing) { const c = cursors.at(pointing), at = c && onTable(c); if (at) match.point(pointing, at, false); }
   stage.update(dt);
   scenery?.update(dt, camera);
   if (document.body.dataset.sky !== stage.sky) document.body.style.background = stage.sky === '#b2def4' ? '' : (document.body.dataset.sky = stage.sky);

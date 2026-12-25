@@ -146,12 +146,9 @@ export default {
       }
       if (k.drift && !k.air) k.charge += dt * (.6 + Math.max(0, k.steer * k.drift) * .9);
 
-      const s = track.sample(k.index);
       let turn = k.drift ? k.drift * (1.35 + k.steer * k.drift * .85) : k.steer * 1.5 * Math.min(1, k.speed / 9);       // gentle: tight corners are what drifting is for
       if (k.air) turn *= .45;
       if (k.spin <= 0) k.heading -= turn * dt;
-      // a gentle hand on the wheel when you are not steering
-      if (Math.abs(k.steer) < .2 && !k.drift && !k.air) k.heading += angle(Math.atan2(s.fx, s.fz) - k.heading) * Math.min(1, dt * 1.3) * (1 - Math.abs(k.steer) * 5);
 
       const max = k.spin > 0 ? 5 : k.boost > 0 ? BOOST : k.star > 0 ? STAR : iy > .6 ? 8 : TOP;
       const rate = k.boost > 0 ? 5 : max < k.speed ? (k.spin > 0 ? 3 : 1.8) : 1.15;

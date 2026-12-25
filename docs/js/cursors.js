@@ -17,24 +17,32 @@ export function createCursors(layer, onPress) {
       }
       c.tx = Math.max(0, Math.min(1, +x || 0));
       c.ty = Math.max(0, Math.min(1, +y || 0));
+      (c.trail ??= []).push([performance.now(), c.tx, c.ty]);
+      if (c.trail.length > 30) c.trail.shift();
       c.el.style.setProperty('--c', player.color);
       c.el.querySelector('b').textContent = player.name;
     },
     press(id) {
       const c = list.get(id);
       if (!c || layer.classList.contains('hidden')) return;
-      c.x = c.tx; c.y = c.ty;
+      // where they were pointing just before: tapping the button jogs the phone
+      const before = c.trail?.findLast(p => p[0] < performance.now() - 130);
+      c.x = before?.[1] ?? c.tx; c.y = before?.[2] ?? c.ty;
+      c.tx = c.x; c.ty = c.y;
       c.el.classList.remove('press');
       void c.el.offsetWidth;
       c.el.classList.add('press');
-      onPress(id, under(c));
+      onPress(id, under(c), c);
     },
+    at: id => list.get(id),
     drop(id) { list.get(id)?.el.remove(); list.delete(id); },
-    update(dt, visible) {
+    update(dt, visible, only = null) {
       layer.classList.toggle('hidden', !visible);
       const next = new Set();
       const k = 1 - Math.exp(-dt * 18);                  // smooth out the hand tremor
-      for (const c of visible ? list.values() : []) {
+      for (const [id, c] of list) c.el.style.display = only && id !== only ? 'none' : '';
+      for (const [id, c] of visible ? list : []) {
+        if (only && id !== only) continue;
         c.x += (c.tx - c.x) * k;
         c.y += (c.ty - c.y) * k;
         c.el.style.translate = `${c.x * innerWidth}px ${c.y * innerHeight}px`;

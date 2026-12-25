@@ -63,13 +63,21 @@ export default {
   create(ctx) {
     const t = teams(ctx);
     const piece = ctx.options.chess3d ? piece3d : disc;
-    let clock, game = C.newGame(), selected = null, locked = false, plies = 0;
+    let clock, game = C.newGame(), selected = null, locked = false, plies = 0, promoting = null;
+    const robots = ctx.players.every(p => p.bot);
     const moving = [];
     table(ctx, 9.6, 9.6, '#8a6440');
     const pos = i => [(i % 8) - 3.5, Math.floor(i / 8) - 3.5];
     for (let i = 0; i < 64; i++) { const [x, z] = pos(i); ctx.stage.add(box(1, .1, 1, ((i >> 3) + i) % 2 ? '#8fb573' : '#f3e6c4', x, -.04, z)); }
     const marks = new THREE.Group();
     ctx.stage.add(marks);
+    const hover = new THREE.Group();
+    for (const [w, d, x, z] of [[1, .07, 0, -.47], [1, .07, 0, .47], [.07, 1, -.47, 0], [.07, 1, .47, 0]]) hover.add(box(w, .04, d, '#ff4f9d', x, .06, z));
+    hover.visible = false;
+    ctx.stage.add(hover);
+    // the four pieces a pawn can become, floating over the middle of the board
+    const picker = new THREE.Group();
+    ctx.stage.add(picker);
     const pieces = game.board.map((code, i) => {
       if (!code) return null;
       const m = piece(code), [x, z] = pos(i);
@@ -81,30 +89,44 @@ export default {
     ctx.stage.camera([0, 11.4, 10.2], [0, 0, .6], true);
     const side = () => game.turn === 'w' ? 0 : 1;
 
-    function hud() {
+    function hud(message = '') {
       const taken = s => ['Q', 'R', 'B', 'N', 'P'].map(k => GLYPH[k].repeat(Math.max(0, ({ Q: 1, R: 2, B: 2, N: 2, P: 8 })[k] - game.board.filter(p => p === s + k).length))).join('');
       ctx.hud(`<div class="bar">${chip({ name: 'Blancas: ' + t.name(0), color: '#d8c9a3' }, ' ' + taken('b'))}${chip({ name: 'Negras: ' + t.name(1), color: '#4b4456' }, ' ' + taken('w'))}</div>
-        <div class="panel low big">${C.inCheck(game) ? '¡Jaque! ' : ''}Mueve ${t.mover(side()).name}</div>`);
+        <div class="panel low big">${message || `${C.inCheck(game) ? '¡Jaque! ' : ''}Mueve ${t.mover(side()).name}`}</div>`);
     }
 
     function views() {
-      const s = side(), mover = t.mover(s), moves = locked ? [] : C.legalMoves(game);
-      const targets = selected === null ? [] : moves.filter(m => m.from === selected).map(m => m.to);
+      const s = side(), mover = t.mover(s);
       for (const p of ctx.players) {
-        const mine = p.id === mover.id && !locked, flip = t.of(p.id) === 1;
-        const cells = Array.from({ length: 64 }, (_, k) => {
-          const i = flip ? 63 - k : k, code = game.board[i];
-          return { disc: code && !ctx.options.chess3d ? DISC[code[0]] : null, t: code ? GLYPH[code[1]] + '\uFE0E' : targets.includes(i) && mine ? '•' : '', fg: code ? (code[0] === 'w' ? '#fff' : '#222') : '#2a7a4f',
-            bg: ((i >> 3) + i) % 2 ? '#8fb573' : '#e9dcb8', sel: mine && i === selected, hint: mine && targets.includes(i),
-            on: mine && (targets.includes(i) || moves.some(m => m.from === i)) };
-        });
-        let bot;
-        if (mine) {
-          const best = C.botMove(game, ctx.rng, 2);
-          bot = () => { const want = selected === best.from ? best.to : best.from; return { cell: flip ? 63 - want : want }; };
-        }
-        ctx.view(p.id, { k: 'grid', cols: 8, tight: true, title: mine ? '¡Tu jugada!' : `Mueve ${mover.name}`, text: `Juegas con ${t.of(p.id) ? 'negras' : 'blancas'}`, cells, bot, botDelay: .4 });
+        const colour = t.of(p.id) ? 'negras' : 'blancas';
+        if (p.id !== mover.id || locked) { ctx.view(p.id, { k: 'msg', title: `Mueve ${mover.name}`, text: `Juegas con ${colour}` }); continue; }
+        let best = null;
+        const bot = p.bot ? () => { best ??= C.botMove(game, ctx.rng, 2); return { cell: selected === best.from ? best.to : best.from }; } : undefined;
+        ctx.view(p.id, { k: 'point', title: '¡Tu jugada!', text: 'Apunta a la tele y pulsa la pieza y la casilla.', bot, botDelay: .4, botEvery: .4 });
       }
+    }
+
+    function offer(m) {
+      promoting = m;
+      picker.add(box(5, .1, 1.5, '#2a2438', 0, 1.1, 0));
+      ['Q', 'R', 'B', 'N'].forEach((type, i) => {
+        const choice = piece(game.turn + type);
+        choice.position.set(i * 1.15 - 1.72, 1.17, 0);
+        picker.add(choice);
+      });
+      hud('Elige la pieza');
+    }
+    function choose(i) {
+      const moves = C.legalMoves(game);
+      const m = moves.find(m => m.from === selected && m.to === i);
+      if (m?.promo) {
+        // a robot takes the queen; a person says which
+        if (t.mover(side()).bot) return move(moves.find(x => x.from === m.from && x.to === i && x.promo === 'Q'));
+        return offer(m);
+      }
+      if (m) return move(m);
+      selected = moves.some(m => m.from === i) && selected !== i ? i : null;
+      showMarks();
     }
 
     function showMarks() {
@@ -124,6 +146,7 @@ export default {
     function finish(result) {
       locked = true;
       selected = null;
+      hover.visible = false;
       showMarks();
       views();
       const s = result.winner === null ? -1 : result.winner === 'w' ? 0 : 1;
@@ -155,7 +178,8 @@ export default {
       selected = null;
       t.advance(s);
       showMarks();
-      const result = C.status(game) ?? (++plies >= 240 ? adjudicate() : null);
+      // only robots playing each other are ever cut short; people play by the rules to the end
+      const result = C.status(game) ?? (++plies >= 240 && robots ? adjudicate() : null);
       if (result) { hud(); return finish(result); }
       if (C.inCheck(game)) ctx.sound('bell');
       hud();
@@ -163,10 +187,10 @@ export default {
       arm();
       ctx.buzz(t.mover(side()).id);
     }
-    // a player who walks away does not freeze the game: after a long while the move is made for them
+    // a player who walks away does not freeze the game: after ten minutes the move is made for them
     function arm() {
       ctx.cancel(clock);
-      clock = ctx.wait(90, () => { if (!locked) move(C.botMove(game, ctx.rng, 1)); });
+      clock = ctx.wait(600, () => { if (!locked) { picker.clear(); promoting = null; move(C.botMove(game, ctx.rng, 1)); } });
     }
     function adjudicate() {
       const v = C.evaluate(game, 'w');
@@ -178,15 +202,27 @@ export default {
     views();
     arm();
     return {
+      // robots say which square
       input(id, msg) {
-        if (locked || id !== t.mover(side()).id || !Number.isInteger(msg.cell)) return;
-        const i = t.of(id) === 1 ? 63 - msg.cell : msg.cell;
-        const moves = C.legalMoves(game);
-        const m = moves.find(m => m.from === selected && m.to === i && (!m.promo || m.promo === 'Q'));
-        if (m) return move(m);
-        selected = moves.some(m => m.from === i) && selected !== i ? i : null;
-        showMarks();
-        views();
+        if (!locked && id === t.mover(side()).id && Number.isInteger(msg.cell) && msg.cell >= 0 && msg.cell < 64) choose(msg.cell);
+      },
+      pointer: () => locked ? null : t.mover(side()).id,
+      point(id, at, press) {
+        if (locked || id !== t.mover(side()).id) return;
+        const c = Math.floor(at.x + 4), r = Math.floor(at.z + 4), on = c >= 0 && c < 8 && r >= 0 && r < 8;
+        hover.visible = on && !promoting;
+        if (on) hover.position.set(c - 3.5, 0, r - 3.5);
+        if (!press) return;
+        if (promoting) {
+          const k = Math.round((at.x + 1.72) / 1.15), type = 'QRBN'[k];
+          const m = type && C.legalMoves(game).find(x => x.from === promoting.from && x.to === promoting.to && x.promo === type);
+          picker.clear();
+          promoting = null;
+          hud();
+          if (m && Math.abs(at.z) < 1.4) move(m);
+          return;
+        }
+        if (on) choose(r * 8 + c);
       },
       tick(dt) {
         for (let i = moving.length - 1; i >= 0; i--) {

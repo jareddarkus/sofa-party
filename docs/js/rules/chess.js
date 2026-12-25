@@ -91,13 +91,15 @@ export const legalMoves = s => pseudo(s).filter(m => !inCheck(apply(s, m), s.tur
 
 // call once after every real move; returns null or { winner: 'w'|'b'|null, why }
 export function status(s) {
-  const key = s.board.map(p => p ?? '.').join('') + s.turn + Object.values(s.castle).join('') + s.ep;
+  // a position is only different for the en passant square if a pawn can really take there
+  const ep = s.ep !== null && legalMoves(s).some(m => m.enPassant) ? s.ep : null;
+  const key = s.board.map(p => p ?? '.').join('') + s.turn + Object.values(s.castle).join('') + ep;
   s.history[key] = (s.history[key] ?? 0) + 1;
   if (!legalMoves(s).length) return inCheck(s) ? { winner: other(s.turn), why: 'Jaque mate' } : { winner: null, why: 'Ahogado: tablas' };
   if (s.half >= 100) return { winner: null, why: 'Tablas por 50 jugadas' };
   if (s.history[key] >= 3) return { winner: null, why: 'Tablas por repetición' };
-  const rest = s.board.filter(p => p && p[1] !== 'K');
-  if (!rest.length || (rest.length === 1 && 'BN'.includes(rest[0][1]))) return { winner: null, why: 'Tablas: no hay material' };
+  const rest = s.board.map((p, i) => p && p[1] !== 'K' ? { type: p[1], shade: ((i >> 3) + i) % 2 } : null).filter(Boolean);
+  if (!rest.length || (rest.length === 1 && 'BN'.includes(rest[0].type)) || rest.every(p => p.type === 'B' && p.shade === rest[0].shade)) return { winner: null, why: 'Tablas: no hay material' };
   return null;
 }
 

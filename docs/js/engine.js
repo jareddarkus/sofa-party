@@ -108,6 +108,9 @@ export function createMatch(game, players, env) {
       }
       if (!over) api.tick?.(dt);
     },
+    // games played by pointing at the television
+    get pointer() { return api.pointer?.() ?? null; },
+    point(id, at, press) { if (!over && ctx.player(id)) api.point?.(id, at, press); },
     resend(id) { const v = views.get(id); if (v) env.sendView?.(id, v); },
     dispose() { over = true; api.dispose?.(); },
   };

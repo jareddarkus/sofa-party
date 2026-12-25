@@ -202,3 +202,23 @@ document.addEventListener('pointerup', () => askMotion(), { once: true });      
 let lock;
 const wake = () => navigator.wakeLock?.request('screen').then(l => lock = l).catch(() => {});
 document.addEventListener('pointerdown', () => { if (!lock || lock.released) wake(); });
+
+// Two thumbs on a controller are not a pinch. iPhones ignore "user-scalable=no", so the gestures are refused here.
+const stop = e => e.cancelable && e.preventDefault();
+for (const type of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(type, stop, { passive: false });
+const CONTROLS = '.gamepad [data-p], .gamepad .leftside, .swordpad .blade, .volleypad .cue, .aimpad .zone';
+for (const type of ['touchstart', 'touchmove']) document.addEventListener(type, e => {
+  if (e.touches.length > 1 || e.target.closest?.(CONTROLS)) stop(e);
+}, { passive: false });
+
+// and if the page was left zoomed in (Safari remembers it even after reloading), put it back
+function unzoom() {
+  if ((window.visualViewport?.scale ?? 1) < 1.02) return;
+  const meta = document.querySelector('meta[name=viewport]'), normal = meta.content;
+  meta.content = 'width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1.0001,user-scalable=no,viewport-fit=cover';
+  setTimeout(() => { meta.content = normal; scrollTo(0, 0); }, 120);
+}
+unzoom();
+addEventListener('pageshow', unzoom);
+window.visualViewport?.addEventListener('resize', unzoom);
+document.addEventListener('touchend', () => setTimeout(unzoom, 50), { passive: true });

@@ -216,6 +216,7 @@ export function createAvatar(look) {
     for (const [part, list] of [['head', headMeshes], ['body', bodyMeshes]]) for (const o of list) {
       o.geometry = smooth(o.geometry, part === 'head' && /^Hair/.test(o.material.name) ? skull : null);
       o.frustumCulled = false;
+      o.userData.part = part;
       o.castShadow = true;
       const color = paintOf(o.material.name.replace(/\.\d+$/, ''), part);
       o.material = o.material.clone();
@@ -286,6 +287,15 @@ export function createAvatar(look) {
       if (stance && rig) moved = fencePose(inner, stance);
     },
     fence(s) { stance = s; },
+    // apply the pose right now, so that what collides is what gets drawn
+    settle() {
+      if (!rig) return;
+      for (const m of moved) { m.bone.quaternion.copy(m.q); m.bone.position.copy(m.p); }
+      moved = [];
+      inner.rotation.y = (stance?.twist ?? 0) * (stance?.weight ?? 1);
+      if (stance) moved = fencePose(inner, stance);
+      group.updateMatrixWorld(true);
+    },
     kick() { kicking = KICK; },
     // play the current movement faster or slower, to match the feet to the ground
     pace(k) { if (rig?.action) rig.action.timeScale = rig.base * k; },

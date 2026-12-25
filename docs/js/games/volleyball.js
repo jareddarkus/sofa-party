@@ -5,7 +5,7 @@ import { box, cyl, ball as sphere, mesh, THREE } from '../stage.js';
 import { clamp, chip, nameTag, teams, esc } from './common.js';
 import { athlete, length } from '../athlete.js';
 
-const W = 4.5, L = 8, BIG = 1.3, NET = 2.7,           // big people, so every gesture reads from the sofa
+const W = 7, L = 10.5, BIG = 1.3, NET = 2.7,           // big people, so every gesture reads from the sofa
    TARGET = 7, EARLY = .55, LATE = .3;
 const zone = side => side < -.3 ? -1 : side > .3 ? 1 : 0;
 
@@ -18,7 +18,7 @@ export default {
     for (const z of [-L, L]) stage.add(box(W * 2, .03, .1, '#2f7fd6', 0, .02, z));
     stage.add(box(W * 2 + .6, .09, .07, '#ffffff', 0, NET, 0), box(W * 2 + .6, .9, .02, '#ffffff', 0, NET - .5, 0, { transparent: true, opacity: .3 }));
     for (const x of [-W - .35, W + .35]) stage.add(cyl(.1, .12, NET + .2, '#e2483d', x, (NET + .2) / 2, 0));
-    stage.camera([0, 11.6, 17.6], [0, .7, -.7], true);
+    stage.camera([0, 14.3, 22], [0, 0, .8], true);
 
     const ball = stage.add(sphere(.34, '#ffffff', 0, 1, 0, { emissive: '#ffe680', emissiveIntensity: .18 }));
     for (const [rx, ry, color] of [[0, 0, '#2f7fd6'], [Math.PI / 2, 0, '#f2b63c'], [0, Math.PI / 2, '#2f7fd6']]) {
@@ -43,7 +43,7 @@ export default {
     const players = [];
     t.sides.forEach((side, s) => side.forEach((p, i) => {
       const dir = s ? -1 : 1;                              // team 0 plays near the camera
-      const home = [(side.length === 1 ? 0 : i ? 1 : -1) * 2.1, dir * 5];
+      const home = [(side.length === 1 ? 0 : i ? 1 : -1) * 3.4, dir * 6.6];
       const actor = stage.actor(p, BIG);
       actor.place(home[0], 0, home[1], dir > 0 ? Math.PI : 0);
       nameTag(ctx, actor);
@@ -105,8 +105,8 @@ export default {
     function over(from, p, side, speed, kind) {
       crossings++;
       const foes = rivals(p);
-      const x = zone(side) * 3 + (ctx.rng() - .5) * .5;
-      const z = -p.dir * (kind === 'drop' ? 1.5 : kind === 'spike' ? 4.2 : 5.2);
+      const x = zone(side) * 4.8 + (ctx.rng() - .5) * .6;
+      const z = -p.dir * (kind === 'drop' ? 2 : kind === 'spike' ? 6 : 7.2);
       const receiver = [...foes].sort((a, b) => Math.hypot(a.actor.group.position.x - x, a.actor.group.position.z - z) - Math.hypot(b.actor.group.position.x - x, b.actor.group.position.z - z))[0];
       receiver.actor.walkTo(x, z + receiver.dir * .5, 9, () => receiver.actor.face(x * .4, 0));
       fly(from, [x, 1.25, z], speed, kind === 'spike' ? .25 : kind === 'drop' ? 2.2 : 3.6, () => land(p.s));
@@ -131,14 +131,14 @@ export default {
       }
       if (kind === 'receive') {
         blocker = null;
-        const other = mate(p), x = p.actor.group.position.x * .35, z = p.dir * 1.8;
+        const other = mate(p), x = p.actor.group.position.x * .35, z = p.dir * 2.2;
         const time = 1.25 + quality * .35;
         other.actor.walkTo(x, z + p.dir * .2, 9, () => other.actor.face(x, 0));
         fly(at, [x, 2.85, z], time, 3, () => land(1 - p.s));
         return ask(other, 'set', time);
       }
       if (kind === 'set') {
-        const spiker = mate(p), x = clamp(hit.side * 2.5, -2.5, 2.5), z = p.dir * 1.2;
+        const spiker = mate(p), x = clamp(hit.side * 4, -4, 4), z = p.dir * 1.5;
         const time = 1.3 + quality * .3;
         spiker.actor.walkTo(x, z + p.dir * .45, 8, () => spiker.actor.face(x, 0));
         // one of the others goes up to the net

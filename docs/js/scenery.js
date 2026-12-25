@@ -11,7 +11,7 @@ const ARENA = {
   archery: { x: 10, back: -27 }, bowling: { x: 7.5, back: -19 }, chess: { x: 10, back: -8 }, connect4: { x: 9, back: -7 },
   conquest: { x: 13, back: -11 }, cooking: { x: 9.5, back: -7.5 }, creatures: { x: 9.5, back: -8 }, drawing: { x: 10, back: -6 },
   football: { x: 15, back: -11 }, impostor: { x: 8.5, back: -7 }, pingpong: { x: 9, back: -7.5 }, poker: { x: 9.5, back: -7.5 },
-  tennis: { x: 11.5, back: -16 }, tictactoe: { x: 9, back: -7 }, trivia: { x: 11, back: -9 }, werewolf: { x: 10.5, back: -10 },
+  volleyball: { x: 13, back: -16 }, tennis: { x: 11.5, back: -16 }, tictactoe: { x: 9, back: -7 }, trivia: { x: 11, back: -9 }, werewolf: { x: 10.5, back: -10 },
   whoismost: { x: 10, back: -6 }, sumo: { x: 11, back: -10.5 }, lobby: { x: 12, back: -10 }, results: { x: 10, back: -6 },
 };
 const SKY = {

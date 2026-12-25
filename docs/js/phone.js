@@ -1,4 +1,5 @@
 import { logoSVG } from './logo.js';
+import { mark } from './version.js';
 // The phone: say your name, dress your character, then act as the controller for whatever the TV asks.
 import { joinRoom } from './net.js';
 import { api } from './api.js';
@@ -30,9 +31,11 @@ const screen = (html, centered = true) => {
   lastView = null;
   main.className = centered ? 'center' : '';
   main.innerHTML = html;
+  mark();
 };
 const $ = s => main.querySelector(s);
 function header() {
+  mark();
   document.getElementById('who').textContent = me.name && joined ? me.name : 'WeParty!';
   document.body.style.setProperty('--me', color || '#eadfc8');
   document.getElementById('tools').innerHTML = !joined || editing ? '' : '<button data-settings aria-label="Ajustes"><svg class="gear" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.6"/><circle cx="8" cy="16" r="2.6"/></svg></button>';

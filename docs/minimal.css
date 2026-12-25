@@ -139,3 +139,7 @@ button.big{font-size:18px;padding:1em;border-radius:16px}
 #hud .volley-cue{position:absolute;left:50%;bottom:1.5vh;transform:translateX(-50%);width:max-content;max-width:90vw;padding:.45em 1.2em;font-size:1.35em;font-weight:800;text-align:center}
 #hud .volley-cue small{font-weight:600;opacity:.7}
 #hud .volley-cue em{font-style:normal;color:#2f9e5b}
+
+/* which version this is */
+.ver{display:block;text-align:center;font:800 22px system-ui,sans-serif;opacity:.55;margin-top:4px}
+#who[data-v]::after{content:" · " attr(data-v);font-weight:600;opacity:.6}

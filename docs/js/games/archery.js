@@ -50,7 +50,7 @@ export default {
       s.actor.walkTo(-.8, 2.4, 5, () => { s.actor.face(-.8, -30); s.actor.play('2H_Ranged_Aiming'); });
       wide();
       hud();
-      players.forEach(o => ctx.view(o.id, o === s ? { k: 'aim', round: s.shots, title: '🏹 ¡Tu turno!', text: `Viento ${wind > 0 ? 'a la derecha →' : 'a la izquierda ←'}`, botEvery: 0, botDelay: 2,
+      players.forEach(o => ctx.view(o.id, o === s ? { k: 'bow', round: s.shots, title: '🏹 ¡Tu turno!', text: `Viento ${wind > 0 ? 'a la derecha →' : 'a la izquierda ←'}`, botEvery: 0, botDelay: 2,
         bot: rng => ({ shoot: { x: -wind * .28 + (rng() - .5) * .5, y: (rng() - .5) * .45, power: .8 + rng() * .2 } }) }
         : { k: 'msg', title: `Dispara ${s.p.name}`, text: 'Silencio…' }));
       ctx.buzz(s.id);
@@ -63,8 +63,8 @@ export default {
       waiting = false;
       ctx.cancel(timer);
       const s = players[turn], power = clamp(+shot.power || .5, .4, 1);
-      const x = clamp(+shot.x || 0, -1, 1) * 2.8 + wind * (1.9 - power) + (ctx.rng() - .5) * .25;
-      const y = H + clamp(+shot.y || 0, -1, 1) * 2.8 - (1 - power) * 2.6 + (ctx.rng() - .5) * .25;
+      const x = clamp(+shot.x || 0, -1, 1) * 2.8 + wind * (1.9 - power);
+      const y = H + clamp(+shot.y || 0, -1, 1) * 2.8 - (1 - power) * 2.6;
       const g = arrowMesh(s.p.color);
       arrows.add(g);
       s.actor.play('2H_Ranged_Shoot', true, 1.5);
@@ -109,8 +109,8 @@ export default {
         bow.position.set(g.x + .35, g.y + 1.3, g.z - .55);
         bow.visible = waiting;
         sight.visible = waiting;
-        // the sight wobbles, so a perfect aim still takes a steady hand
-        sight.position.set(aim[0] * 2.8 + Math.sin(ctx.time * 2.3) * .22, H + aim[1] * 2.8 + Math.sin(ctx.time * 3.1) * .18, -DIST + .3);
+        // only their own hand makes it wobble
+        sight.position.set(aim[0] * 2.8, H + aim[1] * 2.8, -DIST + .3);
         if (!flying) return;
         flying.t = Math.min(1, flying.t + dt / flying.time);
         const k = flying.t, at = k => flying.from.clone().lerp(flying.to, k).add(new THREE.Vector3(0, Math.sin(k * Math.PI) * 1.2, 0));

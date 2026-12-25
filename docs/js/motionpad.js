@@ -11,33 +11,37 @@ globalThis.addEventListener?.('deviceorientation', e => orient?.(e));
 globalThis.addEventListener?.('devicemotion', e => motion?.(e));
 
 // which way the phone points, left to right, compared with where "Centrar" was pressed
-function aimer(root, onAim) {
-  let heading = null, reading = null, finger = 0, turned = 0, sent = 9, sentAt = 0;
+function aimer(root, onAim, lift) {
+  let heading = null, reading = null, finger = 0, turned = 0, sent = 9, sentAt = 0, level = null, raised = 0, fingerUp = 0;
   const history = [];
   const value = () => clamp(turned + finger, -1, 1);
+  const height = () => clamp(raised + fingerUp, -1, 1);
   const push = force => {
-    const now = performance.now(), x = value();
-    if (!force && (now - sentAt < 25 || Math.abs(x - sent) < .006)) return;
-    sent = x; sentAt = now;
-    onAim(x);
+    const now = performance.now(), x = value(), y = height(), both = x + (lift ? y * 7 : 0);
+    if (!force && (now - sentAt < 25 || Math.abs(both - sent) < .006)) return;
+    sent = both; sentAt = now;
+    onAim(x, y);
   };
   orient = e => {
     if (!root.isConnected) { orient = null; return; }
     if (e.beta == null) return;
     reading = axes(e.alpha ?? 0, e.beta, e.gamma ?? 0);
     heading ??= headingOf(reading);
-    const [right, , forward] = toPlayer(reading.top, heading);
+    const [right, up, forward] = toPlayer(reading.top, heading);
+    level ??= Math.asin(clamp(up, -1, 1));
+    raised = clamp((Math.asin(clamp(up, -1, 1)) - level) / (SPAN * .6), -1.3, 1.3);
     if (Math.hypot(right, forward) > .25) turned = clamp(Math.atan2(right, forward) / SPAN, -1.3, 1.3);
-    history.push([performance.now(), value()]);
+    history.push([performance.now(), value(), height()]);
     if (history.length > 40) history.shift();
     push();
   };
   return {
-    value,
+    value, height,
+    at: ms => history.findLast(h => h[0] <= performance.now() - ms) ?? [0, value(), height()],
     // the aim from just before the swing started, so that the swing itself cannot spoil it
     before: ms => history.findLast(h => h[0] <= performance.now() - ms)?.[1] ?? value(),
-    nudge: d => { finger = clamp(finger + d, -1.3, 1.3); push(); },
-    async centre() { await askMotion(); if (reading) { heading = headingOf(reading); turned = 0; } finger = 0; history.length = 0; push(true); },
+    nudge: (d, up = 0) => { finger = clamp(finger + d, -1.3, 1.3); fingerUp = clamp(fingerUp + up, -1.3, 1.3); push(); },
+    async centre() { await askMotion(); if (reading) { heading = headingOf(reading); turned = raised = 0; level = null; } finger = fingerUp = 0; history.length = 0; push(true); },
   };
 }
 const shake = e => {
@@ -114,6 +118,38 @@ export function bowlPad(main, v, io) {
       navigator.vibrate?.(30);
       io.send({ swing: { ...setup(), power: round(clamp(swung ? (held.peak - 4) / 24 : -dy / Math.min(ms, 500) / 1.6, .15, 1)), spin: round(clamp(dx / 110, -1, 1)) } });
     }
+    held = null;
+  };
+}
+
+// Archery: the phone is the bow hand. Point it to move the sight, hold to draw, let go to shoot.
+export function bowPad(main, v, io) {
+  main.className = '';
+  main.innerHTML = `<div class="aimpad" data-live="1">${sensorButton()}
+    <p>Apunta a la tele con el móvil. Mueve la mira girando e inclinando.</p>
+    <button id="center">Centrar</button>
+    <div class="zone throw" id="pad">Mantén para tensar el arco y suelta para disparar</div></div>`;
+  const root = main.querySelector('.aimpad'), pad = root.querySelector('#pad');
+  const aim = aimer(root, (x, y) => io.send({ aim: [round(x), round(y)] }, true), true);
+  wireSensor(main);
+  root.querySelector('#center').onclick = () => aim.centre();
+  let held = null, timer;
+  pad.onpointerdown = e => {
+    pad.setPointerCapture(e.pointerId);
+    held = { x: e.clientX, y: e.clientY, t: performance.now() };
+    pad.classList.add('active');
+    let step = 0;
+    timer = setInterval(() => { if (++step <= 4) navigator.vibrate?.(8 + step * 4); }, 250);       // the string getting tighter
+  };
+  // without a sensor the finger moves the sight while it holds
+  pad.onpointermove = e => { if (held) { aim.nudge((e.clientX - held.x) / 200, (held.y - e.clientY) / 200); held.x = e.clientX; held.y = e.clientY; } };
+  pad.onpointerup = e => {
+    if (!held) return;
+    clearInterval(timer);
+    pad.classList.remove('active');
+    const [, x, y] = aim.at(90);                                      // lifting the finger jogs the phone
+    navigator.vibrate?.(40);
+    io.send({ shoot: { x: round(x), y: round(y), power: round(clamp(.45 + (performance.now() - held.t) / 1800, .45, 1)) } });
     held = null;
   };
 }

@@ -17,7 +17,7 @@ const STEPS = {
   bowling: ['up', 'Gira el móvil para apuntar', 'Mantén, balancea y suelta', '🎳', 'Tira todos los bolos'],
   tennis: ['swing', 'Gira el móvil para apuntar', 'Golpea cuando llegue la bola', '🏆', 'Que no la devuelvan'],
   pingpong: ['swing', 'Gira el móvil para apuntar', 'Golpea cuando llegue la bola', '🏆', 'Que no la devuelvan'],
-  archery: ['drag', 'Arrastra para apuntar', 'Suelta para disparar', '🎯', 'Ojo con el viento'],
+  archery: ['swing', 'Apunta moviendo el móvil', 'Mantén para tensar y suelta', '🎯', 'Ojo con el viento'],
   cooking: ['stick', 'Muévete y pulsa el botón', 'Coge, corta y cocina', '🛎️', 'Sirve en la campana verde'],
   football: ['stick', 'Muévete con la palanca', 'Dale una patada', '🥅', 'Marca cinco goles'],
   swords: ['swing', 'Corta moviendo el móvil', 'Cruza la espada para parar', '🌊', 'Tírale al agua'],

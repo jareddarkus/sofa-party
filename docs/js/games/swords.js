@@ -20,6 +20,19 @@ export function blocks(guard, cut) {
   return Math.abs(gx * cut[0] + gy * cut[1]) / (g * c) < .68;
 }
 
+// closest points of two segments
+const va = new THREE.Vector3(), vb = new THREE.Vector3(), vr = new THREE.Vector3(), c1 = new THREE.Vector3(), c2 = new THREE.Vector3();
+export function nearest(p1, q1, p2, q2) {
+  va.subVectors(q1, p1); vb.subVectors(q2, p2); vr.subVectors(p1, p2);
+  const a = va.lengthSq(), e = vb.lengthSq(), b = va.dot(vb), c = va.dot(vr), f = vb.dot(vr), d = a * e - b * b;
+  let s = d > 1e-6 ? clamp((b * f - c * e) / d, 0, 1) : 0;
+  let t = (b * s + f) / e;
+  if (t < 0) { t = 0; s = clamp(-c / a, 0, 1); } else if (t > 1) { t = 1; s = clamp((b - c) / a, 0, 1); }
+  c1.copy(p1).addScaledVector(va, s); c2.copy(p2).addScaledVector(vb, t);
+  return { distance: c1.distanceTo(c2), point: c1.clone().add(c2).multiplyScalar(.5) };
+}
+const BODY = [[.55, .34], [1.05, .42], [1.85, .55]];                 // [height, radius]: hips, chest, that big head
+
 export default {
   create(ctx) {
     const stage = ctx.stage;
@@ -47,7 +60,67 @@ export default {
 
     const queue = ctx.shuffle(fighters), out = [];
     let duel = null, done = false;
-    const drops = [];
+    const drops = [], trails = [];
+
+    // the blade of f, were it pointing `dir`: from just above the fist to the tip
+    function segment(f, dir) {
+      const up = world(f, dir).normalize(), hand = f.pose.fist.lengthSq() ? f.pose.fist : f.pose.hand;
+      return [hand.clone().addScaledVector(up, .25), hand.clone().addScaledVector(up, 2.3)];
+    }
+    // what that blade would be touching
+    function touching(f, dir) {
+      const o = other(f), [a, b] = segment(f, dir);
+      const steel = nearest(a, b, ...segment(o, o.dir));
+      if (steel.distance < .2) return { what: 'blade', point: steel.point };
+      for (const [y, r] of BODY) {
+        const at = new THREE.Vector3(0, y, o.at), hit = nearest(a, b, at, at.clone().setY(y + .01));
+        if (hit.distance < r) return { what: 'body', point: hit.point };
+      }
+      return null;
+    }
+    // Moves the blade towards where the phone points, but never through steel or a body.
+    function swingTo(f, goal, dt) {
+      const angle = Math.acos(clamp(dot(f.dir, goal), -1, 1));
+      if (f.stuck > .4 || touching(f, f.dir)) {                  // already inside something: let it out
+        f.dir = goal; if (!touching(f, goal)) f.stuck = 0;
+        return;
+      }
+      const steps = Math.max(1, Math.ceil(angle / .07)), from = f.dir;
+      for (let i = 1; i <= steps; i++) {
+        const next = mix(from, goal, i / steps), hit = touching(f, next);
+        if (hit) { f.stuck += dt; if (!f.touched) contact(f, hit); f.touched = true; return; }
+        f.dir = next;
+      }
+      f.stuck = 0; f.touched = false;
+    }
+
+    // the blade has just arrived on something
+    function contact(f, hit) {
+      const o = other(f), p = hit.point;
+      if (duel.ready > 0 || duel.over) return;
+      if (hit.what === 'blade') {
+        if (Math.max(f.speed, o.speed) < 2.5) return;
+        const [fast, still] = f.speed >= o.speed ? [f, o] : [o, f];
+        stage.fx.hit(p.x, p.y, p.z, '#fff3b0', 1.1);
+        ctx.sound('clang'); ctx.buzz(f.id); ctx.buzz(o.id);
+        duel.freeze = .07; duel.shake = .12;
+        fast.stun = .55; fast.recoil = .2; still.recoil = .08;           // the attack bounces off and leaves them open
+        fast.hurt = .25;
+        still.actor.feel('happy', .5); fast.actor.feel('surprised', .5);
+        return;
+      }
+      if (f.speed < 3.2 || f.stun > 0 || f.cool > 0) return;            // resting a blade on somebody is not a cut
+      const force = clamp(f.speed / 9, .6, 1.4);
+      f.cool = .55;
+      stage.fx.hit(p.x, p.y, p.z, '#ff5a4f', 1.2 * force);
+      stage.fx.hit(p.x, p.y, p.z, '#ffffff', .7);
+      duel.mid -= f.side * PUSH * force;                                  // forward for f is -z when f stands at +z
+      duel.freeze = .12; duel.shake = .28 * force;
+      o.hurt = .6; o.stun = Math.max(o.stun, .3); o.flash = .18;
+      o.actor.feel('surprised', .9); f.actor.feel('happy', .6);
+      ctx.sound('hit'); ctx.buzz(o.id);
+      if (Math.abs(spot(o)) > HALF) win(f, o);
+    }
 
     function splash(x, z) {
       for (let i = 0; i < 28; i++) {
@@ -69,11 +142,11 @@ export default {
 
     function nextDuel() {
       const a = queue.shift(), b = queue.shift();
-      duel = { a, b, mid: 0, view: 0, left: LIMIT, ready: 2.5, over: false, shown: LIMIT };
+      duel = { a, b, mid: 0, view: 0, freeze: 0, shake: 0, left: LIMIT, ready: 2.5, over: false, shown: LIMIT };
       for (const f of fighters) f.actor.group.visible = f.blade.visible = f === a || f === b;
       [a, b].forEach((f, i) => {
         f.side = i ? -1 : 1;                      // +1 starts on the near end and looks towards -z
-        Object.assign(f, { dir: unit([0, .75, .65]), want: unit([0, .75, .65]), flat: [0, 0, 1], cutting: null, cool: 0, stun: 0, attack: 0, hurt: 0, walk: 0, at: 0, fall: null, wet: false, bot: { next: 1 + ctx.rng() * 1.5, move: null, send: 0 } });
+        Object.assign(f, { dir: unit([0, .75, .65]), want: unit([0, .75, .65]), flat: [0, 0, 1], speed: 0, stuck: 0, recoil: 0, touched: false, flash: 0, cool: 0, stun: 0, attack: 0, hurt: 0, walk: 0, at: 0, fall: null, wet: false, bot: { next: 1 + ctx.rng() * 1.5, move: null, send: 0 } });
         f.actor.group.rotation.set(0, 0, 0);
         f.at = spot(f);
         f.actor.place(0, 0, f.at, f.side > 0 ? Math.PI : 0);
@@ -92,45 +165,11 @@ export default {
     // a new reading of where f's blade points, and how fast it is turning
     function feed(f, b, speed, flat) {
       if (!duel || duel.over || (f !== duel.a && f !== duel.b)) return;
-      const before = f.want, now = unit(b);
-      f.want = now;
+      f.want = unit(b);
       if (vec(flat)) f.flat = unit(flat);
-      if (duel.ready > 0 || f.stun > 0) { f.cutting = null; return; }
-      if (speed < SLOW) { f.cutting = null; return; }
-      if (!f.cutting && speed > FAST && f.cool <= 0) f.cutting = { from: before, ahead: before[2], t: 0 };
-      const c = f.cutting;
-      if (!c) return;
-      c.ahead = Math.max(c.ahead, now[2]);
-      const travelled = Math.acos(clamp(dot(c.from, now), -1, 1));
-      const windUp = now[2] < c.from[2] - .35 && now[2] < .3;      // pulling the sword back is not a cut
-      if (travelled > CUT && c.ahead > .3 && !windUp) strike(f, [now[0] - c.from[0], now[1] - c.from[1]]);
-    }
-
-    function strike(f, cut) {
-      const o = other(f);
-      f.cutting = null;
-      f.cool = .5;
-      f.attack = .5;
-      f.actor.feel('angry', .55);
-      ctx.sound('swish');
-      const at = duel.mid;
-      if (o.stun <= 0 && blocks(o.want, cut)) {
-        f.stun = .9;                               // the sword bounces off and the way is open
-        f.hurt = .5;
-        o.actor.feel('happy', .7);
-        stage.fx.hit(0, 1.7, at);
-        ctx.sound('clang');
-        ctx.buzz(f.id); ctx.buzz(o.id);
-        return;
-      }
-      duel.mid -= f.side * PUSH;                   // forward for f is -z when f stands at +z
-      o.hurt = .6;
-      o.actor.feel('surprised', .9);
-      o.stun = Math.max(o.stun, .25);
-      stage.fx.hit(0, 1.3, spot(o));
-      ctx.sound('hit');
-      ctx.buzz(o.id);
-      if (Math.abs(spot(o)) > HALF) win(f, o);
+      f.speed = Math.max(f.speed, speed);
+      // a fast swing is a lunge: the step in is what puts the other one within reach
+      if (speed > FAST && f.attack <= 0 && f.stun <= 0 && duel.ready <= 0) { f.attack = .5; f.actor.feel('angry', .55); ctx.sound('swish'); }
     }
 
     function win(f, o) {
@@ -186,10 +225,12 @@ export default {
     let clock = 0;
     function place(f, dt) {
       const g = f.actor.group, s = f.pose;
-      f.attack -= dt; f.hurt -= dt;
-      f.dir = mix(f.dir, f.want, Math.min(1, dt * 60));
-      let shown = f.dir;
-      if (f.stun > .45) shown = mix(f.dir, [f.dir[0], .9, -.5], .7);      // knocked back
+      f.attack -= dt; f.hurt -= dt; f.flash -= dt;
+      const goal = f.recoil > 0 ? mix(f.dir, [f.dir[0], .9, -.3], Math.min(1, dt * 14)) : mix(f.dir, f.want, Math.min(1, dt * 60));
+      f.recoil -= dt;
+      if (f.fall || duel.over) f.dir = goal; else swingTo(f, goal, dt);
+      const shown = f.dir;
+      f.speed *= Math.exp(-dt * 7);
       // gliding to the new spot with quick little steps
       const was = f.at;
       if (!f.fall) f.at += (spot(f) - f.at) * Math.min(1, dt * 4.5);
@@ -229,14 +270,25 @@ export default {
       if (s.fist.lengthSq()) f.blade.position.copy(s.fist).addScaledVector(up, .06);
       else f.blade.position.copy(s.hand);
       if (f.fall) f.blade.position.set(f.side * .45, 1.1 + f.fall.y, f.fall.z - f.side * .5);
+      // a hit makes them jolt
+      if (!f.fall) g.position.x = f.flash > 0 ? Math.sin(f.flash * 90) * .12 : 0;
+      // the steel leaves a streak behind a fast swing
+      if (f.speed > 5 && !f.fall) {
+        const ghost = stage.add(box(.12, 2, .02, '#ffffff', 0, 0, 0, { transparent: true, opacity: .3 }));
+        ghost.position.copy(f.blade.position).addScaledVector(up, 1.25);
+        ghost.quaternion.copy(f.blade.quaternion);
+        trails.push({ m: ghost, life: .13 });
+      }
     }
 
     // one window behind each duellist, so their right is the screen's right
     function windows(dt = 0) {
       duel.view += (duel.mid - duel.view) * Math.min(1, dt * 1.6);      // trailing, so being pushed back shows
+      duel.shake *= Math.exp(-dt * 9);
+      const jolt = () => (Math.random() - .5) * duel.shake;
       stage.split = [duel.a, duel.b].map((f, i) => ({
         rect: [i * .5, 0, .5, 1],
-        eye: [f.side * 1.7, 3.5, duel.view + f.side * (GAP / 2 + 3.6)],
+        eye: [f.side * 1.7 + jolt(), 3.5 + jolt(), duel.view + f.side * (GAP / 2 + 3.6)],
         look: [f.side * .15, 1.15, duel.view - f.side * GAP / 2],
       }));
     }
@@ -257,7 +309,10 @@ export default {
           d.m.position.x += d.vx * dt; d.m.position.y += d.vy * dt; d.m.position.z += d.vz * dt;
           if (d.m.position.y < WATER - .3) { stage.root.remove(d.m); drops.splice(i, 1); }
         }
+        for (let i = trails.length - 1; i >= 0; i--) if ((trails[i].life -= dt) <= 0) { stage.root.remove(trails[i].m); trails.splice(i, 1); }
         if (done) return;
+        // the split second everything stops on contact is what makes a blow feel heavy
+        if (duel.freeze > 0) { duel.freeze -= dt; windows(dt); return; }
         if (duel.ready > 0) { if ((duel.ready -= dt) <= 0) { hud('¡Ya!'); ctx.sound('bell'); ctx.wait(1, () => !duel.over && hud('')); } }
         else if (!duel.over) {
           duel.left -= dt;

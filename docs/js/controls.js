@@ -4,7 +4,7 @@ import { gamepad, updatePad } from './gamepad.js';
 import { askMotion, granted } from './motion.js';
 import { pointerBar, pointerOff } from './pointer.js';
 import { swordPad } from './sword.js';
-import { paddlePad, bowlPad } from './motionpad.js';
+import { paddlePad, bowlPad, bowPad } from './motionpad.js';
 import { volleyPad, updateVolley } from './volley.js';
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const head = v => (v.title ? `<h2>${esc(v.title)}</h2>` : '') + (v.text ? `<p>${esc(v.text)}</p>` : '');
@@ -25,7 +25,7 @@ function howto(main, v, io) {
 export function renderView(main, v, io) {
   // continuous controls stay in place while only their text changes
   const signature = v.k + (v.kart ? 'kart' : '') + JSON.stringify(v.buttons ?? '') + (v.hold ?? '') + (v.round ?? '');
-  if (['stick', 'swing', 'aim', 'draw', 'sword', 'volley', 'paddle', 'bowl'].includes(v.k) && main.dataset.sig === signature && main.firstElementChild?.dataset.live) {
+  if (['stick', 'swing', 'aim', 'draw', 'sword', 'volley', 'paddle', 'bowl', 'bow'].includes(v.k) && main.dataset.sig === signature && main.firstElementChild?.dataset.live) {
     const h = main.querySelector('.head');
     if (h) h.innerHTML = head(v);
     if (v.k === 'stick') updatePad(main, v);
@@ -80,6 +80,7 @@ export function renderView(main, v, io) {
   else if (v.k === 'volley') volleyPad(main, v, io);
   else if (v.k === 'paddle') paddlePad(main, v, io);
   else if (v.k === 'bowl') bowlPad(main, v, io);
+  else if (v.k === 'bow') bowPad(main, v, io);
   else if (v.k === 'stick') { main.className = ''; gamepad(main, v, io); }
 }
 

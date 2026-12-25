@@ -12,7 +12,7 @@ export const GAMES = [
   { id: 'bowling', name: 'Bolos', icon: '🎳', min: 1, max: 8, blurb: 'Haz el gesto de lanzar con el móvil', how: 'Gira el móvil para apuntar la flecha. Mantén el dedo, balancea el brazo y suelta.' },
   { id: 'tennis', name: 'Tenis', icon: '🎾', min: 2, max: 4, blurb: 'Tu móvil es la raqueta', how: 'Gira el móvil para apuntar y haz un swing cuando la bola llegue a ti.' },
   { id: 'pingpong', name: 'Ping pong', icon: '🏓', min: 2, max: 4, blurb: 'Rápido y con efecto', how: 'Gira el móvil para apuntar y golpea cuando la bola llegue a ti.' },
-  { id: 'archery', name: 'Tiro con arco', icon: '🏹', min: 1, max: 8, blurb: 'Apunta, controla el viento y suelta', how: 'Arrastra para apuntar, aguanta para tensar y suelta. ¡Cuidado con el viento!' },
+  { id: 'archery', name: 'Tiro con arco', icon: '🏹', min: 1, max: 8, blurb: 'Apunta, controla el viento y suelta', how: 'Apunta moviendo el móvil, mantén para tensar y suelta. ¡Cuidado con el viento!' },
   { id: 'cooking', name: 'Cocina loca', icon: '🍳', min: 1, max: 4, blurb: 'Cocinad en equipo antes de que se vayan los clientes', how: 'Coge ingredientes, córtalos o cocínalos, ponlos en un plato y sírvelos en la campana verde.' },
   { id: 'football', name: 'Balón gigante', icon: '⚽', min: 2, max: 8, blurb: 'Fútbol con una pelota enorme', how: 'Mueve con la palanca y usa Placaje para pegar fuerte. El primero en 5 goles gana.' },
   { id: 'planes', name: 'Avionetas', icon: '✈️', min: 1, max: 8, blurb: 'Vuela por los aros alrededor de la isla', how: 'Mueve la avioneta con la palanca, pasa por los aros y usa el turbo. Gana quien tenga más puntos.' },
